@@ -18,6 +18,8 @@ const Kalip = (() => {
       bedX: 220,
       bedY: 220,
       margin: 3,
+      edgeX: null,
+      edgeY: null,
       frameHeight: 1.2,
       frameWall: 2.75,
       set: 'single',
@@ -28,17 +30,68 @@ const Kalip = (() => {
   const original = (s, slot) => s.font === 'Özgün' && plain(s[slot]) === theme(s).text[slot].value;
   // The pocket scales with the design, the wall around it keeps its real width.
   const pocket = [208.5, 106.5];
+  // Blank plastic around the design, per template and in plate units: the drawn edge and the smallest
+  // one that keeps the artwork clear of the outline, the grip notch and the plate number.
+  const edges = new Map();
+  function edgeOf(T) {
+    if (edges.has(T.id)) return edges.get(T.id);
+    const rings = T.layers.flatMap((l) => [...l.rings, ...(l.text || []).flatMap((q) => q.rings)]),
+      [x, y, r, b] = bounds(rings),
+      base = [(208 - r + x) / 2, (106 - b + y) / 2];
+    const points = rings.flatMap((ring) =>
+      ring.flatMap(([x, y], i) => {
+        const [u, v] = ring[(i + 1) % ring.length],
+          n = Math.ceil(Math.hypot(u - x, v - y) / 0.4) || 1;
+        return Array.from({ length: n }, (_, j) => [x + ((u - x) * j) / n, y + ((v - y) * j) / n]);
+      }),
+    );
+    const notch = PLAKA.outline.filter(isNotch);
+    const clear = (a, b) =>
+      points.every(([x, y]) => {
+        const l = x + a,
+          t = y + b,
+          r = 208 + a - x;
+        if (Math.min(l, t, r, 106 + b - y) < 3.1 || l + t < 12.4) return false;
+        if (Math.hypot(Math.max(9.5 - l, 0, l - 22), Math.max(4 - t, 0, t - 11)) < 0.7) return false;
+        return r > 7 || Math.abs(y - 53) > 12 || notch.every(([u, v]) => Math.hypot(u + a - x, v - y) > 3.1);
+      });
+    const least = [0, 0];
+    for (const i of [0, 1])
+      for (;;) {
+        const next = least.slice();
+        next[i] -= 0.1;
+        if (!clear(...next)) break;
+        least[i] = next[i];
+      }
+    const out = { base, min: base.map((v, i) => v + least[i]) };
+    edges.set(T.id, out);
+    return out;
+  }
+  const isNotch = ([x, y]) => x > 104 && Math.abs(y - 53) < 20;
+  const edgeKeys = ['edgeX', 'edgeY'];
+  // How far each side of the plate moves outward compared with the drawn template.
+  const growth = (s, k) => {
+    const { base, min } = edgeOf(theme(s));
+    return edgeKeys.map((key, i) => (s[key] == null ? 0 : Math.max(s[key] / k, min[i]) - base[i]));
+  };
+  // Every edge point follows its own side. The notch stays centred.
+  const shift = (ring, [a, b]) =>
+    ring.map((p) => [p[0] + (p[0] < 104 ? -a : a), isNotch(p) ? p[1] : p[1] + (p[1] < 53 ? -b : b)]);
+  const opening = (s, k) => growth(s, k).map((v, i) => (pocket[i] + 2 * v) * k);
   const room = (s) => [s.bedX - 2 * s.margin, s.bedY - 2 * s.margin];
   const maxWall = (s, k) =>
-    Math.floor(Math.min(...room(s).map((v, i) => (v - pocket[i] * k) / 2)) * 20 + 1e-6) / 20;
-  const fits = (s, k) => room(s).every((v, i) => pocket[i] * k + 2 * s.frameWall <= v + 1e-6);
-  const maxWidth = (s) =>
-    Math.min(
-      limits.max,
-      Math.floor(
-        Math.min(...room(s).map((v, i) => (v - 2 * s.frameWall) / pocket[i])) * theme(s).width + 1e-7,
-      ),
-    );
+    Math.floor(Math.min(...opening(s, k).map((v, i) => (room(s)[i] - v) / 2)) * 20 + 1e-6) / 20;
+  const fits = (s, k) => opening(s, k).every((v, i) => v + 2 * s.frameWall <= room(s)[i] + 1e-6);
+  function maxWidth(s) {
+    const { base, min } = edgeOf(theme(s));
+    const scales = room(s).map((v, i) => {
+      const free = v - 2 * s.frameWall,
+        edge = s[edgeKeys[i]],
+        art = pocket[i] - 2 * base[i];
+      return edge == null ? free / pocket[i] : Math.min((free - 2 * edge) / art, free / (art + 2 * min[i]));
+    });
+    return Math.min(limits.max, Math.floor(Math.min(...scales) * theme(s).width + 1e-7));
+  }
   // Keep the wording, print settings and physical plate size when the template changes.
   function switchTheme(s, id, colors) {
     const from = theme(s),
@@ -170,7 +223,9 @@ const Kalip = (() => {
     const T = theme(s),
       k = s.width / T.width,
       errors = [],
-      notes = [];
+      notes = [],
+      grow = growth(s, k),
+      outline = shift(PLAKA.outline, grow);
     const custom = {};
     for (const slot of ['top', 'bottom'])
       if (!original(s, slot))
@@ -200,7 +255,9 @@ const Kalip = (() => {
         name,
         steps,
         holes: steps.flatMap((l) => l.rings),
-        code: marks(name),
+        outline,
+        grow,
+        code: marks(name).map((r) => r.map(([x, y]) => [x - grow[0], y - grow[1]])),
         label: group.name ? t(...group.name) : steps.map((l) => l.label).join(' + '),
       };
     });
@@ -220,7 +277,9 @@ const Kalip = (() => {
             ? t('En fazla ', 'Use at most ') + ways.join(t(' veya ', ' or ')) + t(' seç.', '.')
             : maxWidth({ ...s, frameWall: limits.wall }) >= limits.min
               ? t('Desen enini ve çerçeve duvarını küçült.', 'Reduce both the design width and the frame wall.')
-              : t('Daha geniş bir tabla seç.', 'Choose a larger bed.')),
+              : edgeKeys.some((key) => s[key] != null)
+                ? t('Plaka kenarını küçült veya daha geniş bir tabla seç.', 'Reduce the stencil edge or choose a larger bed.')
+                : t('Daha geniş bir tabla seç.', 'Choose a larger bed.')),
       );
     }
     if (k < 0.94)
@@ -234,11 +293,11 @@ const Kalip = (() => {
     const volume = plates.reduce(
       (a, p) =>
         a +
-        s.plate * (area(PLAKA.outline) - p.holes.reduce((m, r) => m + area(r), 0)) -
+        s.plate * (area(outline) - p.holes.reduce((m, r) => m + area(r), 0)) -
         0.2 * p.code.reduce((m, r) => m + area(r), 0),
       0,
     );
-    const rim = frame(s.frameWall / k);
+    const rim = frame(s.frameWall / k, grow);
     const mass = (volume + s.frameHeight * (area(rim[0]) - area(rim[1]))) * k * k * 0.00124;
     return {
       s,
@@ -253,8 +312,12 @@ const Kalip = (() => {
       art: [(r - x) * k, (b - y) * k],
       rim,
       extent: [x, y, r, b],
-      frame: [...pocket.map((v) => v * k + 2 * s.frameWall), s.frameHeight],
-      size: [208 * k, 106 * k],
+      outline,
+      grow,
+      edge: grow.map((v, i) => (edgeOf(T).base[i] + v) * k),
+      minEdge: edgeOf(T).min.map((v) => v * k),
+      frame: [...opening(s, k).map((v) => v + 2 * s.frameWall), s.frameHeight],
+      size: [(208 + 2 * grow[0]) * k, (106 + 2 * grow[1]) * k],
       mass,
     };
   }
@@ -271,35 +334,35 @@ const Kalip = (() => {
   const path = (rr, c) => '<path fill="' + c + '" fill-rule="evenodd" d="' + pack(rr) + '"/>';
   const art = (layers) => layers.map((l) => path(l.rings, l.color)).join('');
   // Margin around the plate, in plate units.
-  function svg(body, k = 1, margin = 0) {
-    const w = 208 + 2 * margin,
-      h = 106 + 2 * margin;
+  function svg(body, k = 1, [mx, my] = [0, 0]) {
+    const w = 208 + 2 * mx,
+      h = 106 + 2 * my;
     return (
       '<svg xmlns="http://www.w3.org/2000/svg" width="' +
       round(w * k) +
       'mm" height="' +
       round(h * k) +
       'mm" viewBox="' +
-      [-margin, -margin, w, h].map(round).join(' ') +
+      [-mx, -my, w, h].map(round).join(' ') +
       '">' +
       body +
       '</svg>'
     );
   }
-  const platePath = (p) => [PLAKA.outline, ...p.holes];
-  const stencil = (p, k) => svg(path(platePath(p), '#142d35'), k);
+  const platePath = (p) => [p.outline, ...p.holes];
+  const stencil = (p, k) => svg(path(platePath(p), '#142d35'), k, p.grow);
   // Outer and inner outline of the frame in plate units. The clipped corner gets the same wall.
-  function frame(wall) {
-    const inner = PLAKA.pocket,
-      [[right, top], , [left, bottom], [, cut]] = inner,
-      c = cut - wall * (Math.SQRT2 - 1);
+  function frame(wall, grow) {
+    const inner = shift(PLAKA.pocket, grow),
+      [[right, top], , [left, bottom], [, cutY], [cutX]] = inner,
+      inset = wall * (Math.SQRT2 - 1);
     return [
       [
         [right + wall, top - wall],
         [right + wall, bottom + wall],
         [left - wall, bottom + wall],
-        [left - wall, c],
-        [c, top - wall],
+        [left - wall, cutY - inset],
+        [cutX - inset, top - wall],
       ],
       inner,
     ];
@@ -384,8 +447,8 @@ const Kalip = (() => {
       const q = r.map(([x, y], j) => {
         const t = (i + 1) * 283.89 + (j + 1) * 73.25 + x * 0.33 + y * 0.056;
         return [
-          Math.fround(x * k + (i ? Math.cos(t) * 0.0006 : 0)),
-          Math.fround((106 - y) * k + (i ? Math.sin(t) * 0.0006 : 0)),
+          Math.fround((x + p.grow[0]) * k + (i ? Math.cos(t) * 0.0006 : 0)),
+          Math.fround((106 + p.grow[1] - y) * k + (i ? Math.sin(t) * 0.0006 : 0)),
         ];
       });
       return signed(q) > 0 === (i === 0) ? q : q.reverse();

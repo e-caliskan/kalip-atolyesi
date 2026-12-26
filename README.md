@@ -29,6 +29,8 @@ Dil değiştirdiğinde tasarım yazıları, seçili stil, renkler, ölçüler ve
 
 Varsayılan profilde tabla 220 × 220 mm, kenar payı her yanda 3 mm. Desenin eni şablona göre 182–196 mm, şablon 208 × 106 mm ve çerçeve 214 × 112 × 1,2 mm. Şablon enini değiştirirsen çerçeveyi de yeni setle birlikte yeniden bas.
 
+Plaka kenarı, desenin çevresinde kalan boş plastiktir. Baskı sekmesinden sağ-sol ve üst-alt kenarı ayrı ayarla, en fazla 40 mm. Alt sınır şablona göre değişir, desenin kenara, tutma çentiğine ve plaka numarasına yaklaşmasını önler. Standart kenar desen eniyle ölçeklenir, senin yazdığın değer sabit kalır. Alanı boşaltırsan standart kenara döner. Kenarı değiştirince plakaları ve çerçeveyi birlikte yeniden bas.
+
 Baskı sekmesindeki Çerçeve bölümünden yüksekliği 1–10 mm, duvar genişliğini 1,5–20 mm arasında ayarla. Yükseklik 0,2 mm'lik katmanlara yuvarlanır. Duvar dışa doğru genişler ve desen enini değiştirdiğinde aynı genişlikte kalır. Çerçeve tabladan taşarsa uygulama uygun desen enini ve duvar genişliğini yazar.
 
 Baskı sekmesinde bir ayarın üzerine gelince neresi olduğunu gösteren ölçülü bir çizim açılır. Dokunmatik ekranda ayarın yanındaki bilgi simgesine dokun. Sağdaki Çerçeve görünümü, çerçeveyi yazdığın değerlerle anında çizer. Boyama sırasından bir plaka seçersen çerçevenin içine yerleşmiş halini görürsün.

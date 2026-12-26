@@ -35,17 +35,19 @@ const Cizim = (() => {
     const bed = [16, 12, 236, 162],
       free = [32, 28, 220, 146],
       wall = 9,
-      f = (free[2] - free[0] - 2 * wall) / 208.5,
-      high = 106.5 * f + 2 * wall,
-      outer = [free[0], 87 - high / 2, free[2], 87 + high / 2],
-      at = ([x, y]) => [outer[0] + wall + (x + 0.25) * f, outer[1] + wall + (y + 0.25) * f];
+      [gx, gy] = d.grow,
+      size = [208.5 + 2 * gx, 106.5 + 2 * gy],
+      f = Math.min((free[2] - free[0] - 2 * wall) / size[0], (free[3] - free[1] - 2 * wall) / size[1]),
+      [w, high] = size.map((v) => v * f + 2 * wall),
+      outer = [126 - w / 2, 87 - high / 2, 126 + w / 2, 87 + high / 2],
+      at = ([x, y]) => [outer[0] + wall + (x + gx + 0.25) * f, outer[1] + wall + (y + gy + 0.25) * f];
     const place = (ring) => ring.map(at),
       e = d.extent,
       boxes = {
         bed,
         free,
         frame: outer,
-        plate: [...at([0, 0]), ...at([208, 106])],
+        plate: [...at([-gx, -gy]), ...at([208 + gx, 106 + gy])],
         art: [...at([e[0], e[1]]), ...at([e[2], e[3]])],
       };
     const b = boxes[box],
@@ -54,11 +56,24 @@ const Cizim = (() => {
       shape([rect(bed)], hot === 'bed' ? '#f8d9c8' : '#e3eae9', 'stroke="#aebfbd"') +
       (hot === 'margin' ? shape([rect(bed), rect(free)], HOT, 'opacity=".5"') : '') +
       '<path fill="none" stroke="#8fa3a1" stroke-dasharray="4 3" d="' + K.pack([rect(free)]) + '"/>' +
-      shape(K.frame(wall / f).map(place), hot === 'frame' ? HOT : FRAME) +
-      shape([place(PLAKA.outline)], hot === 'plate' ? '#f8d9c8' : '#fffbf3', 'stroke="' + (hot === 'plate' ? HOT : '#a9bab8') + '"') +
+      shape(K.frame(wall / f, d.grow).map(place), hot === 'frame' ? HOT : FRAME) +
+      shape([place(d.outline)], hot === 'plate' ? '#f8d9c8' : '#fffbf3', 'stroke="' + (hot === 'plate' ? HOT : '#a9bab8') + '"') +
       '<g transform="translate(' + r(ox) + ' ' + r(oy) + ') scale(' + r(f * 100) / 100 + ')">' + K.art(d.layers) + '</g>';
     if (hot === 'art')
       out += '<path fill="none" stroke="' + HOT + '" stroke-width="1.6" stroke-dasharray="5 3" d="' + K.pack([rect(b)]) + '"/>';
+    if (hot === 'edgeX' || hot === 'edgeY') {
+      const across = hot === 'edgeX',
+        [a, b1, c, e1] = boxes.plate,
+        // The edge belongs to the template, so edited wording does not move it.
+        [ex, ey] = d.edge.map((v) => (v / d.k) * f),
+        bands = across
+          ? [[a, b1, a + ex, e1], [c - ex, b1, c, e1]]
+          : [[a, b1, c, b1 + ey], [a, e1 - ey, c, e1]];
+      out +=
+        shape(bands.map(rect), HOT, 'opacity=".5"') +
+        (across ? span([c - ex, 87], [c, 87], 4) : span([126, e1 - ey], [126, e1], 4)) +
+        text(across ? [244, 92] : [126, 178], '2 × ' + K.number(d.edge[across ? 0 : 1]) + ' mm', across ? 'start' : 'middle');
+    }
     const guide = 'stroke-width=".8" stroke-dasharray="2 2"';
     if (wide)
       out +=
@@ -73,8 +88,8 @@ const Cizim = (() => {
         span([250, b[1]], [250, b[3]], 6) +
         text([260, (b[1] + b[3]) / 2 + 5], tall, 'start');
     if (hot === 'margin') out += span([free[2], 87], [bed[2], 87], 5) + text([244, 92], mm(d.s.margin), 'start');
-    const right = tall || hot === 'margin';
-    return '<svg viewBox="' + (right ? 0 : -39) + ' 6 330 ' + (wide ? 198 : 164) + '">' + out + '</svg>';
+    const right = tall || hot === 'margin' || hot === 'edgeX';
+    return '<svg viewBox="' + (right ? 0 : -39) + ' 6 330 ' + (wide || hot === 'edgeY' ? 198 : 164) + '">' + out + '</svg>';
   }
 
   // Cut through the frame and the stencil inside it, drawn to scale.
@@ -161,6 +176,16 @@ const Cizim = (() => {
       t('Desen enini, çerçevenin kenar paylarının arasına sığdığı en büyük değere getirir.', 'Sets the largest design width whose frame still fits between the margins.'),
       plan(d, { box: 'free', hot: 'frame', wide: t('en fazla ', 'up to ') + mm(Math.max(0, d.s.bedX - 2 * d.s.margin)) }),
     ],
+    edgeX: (d) => [
+      t('Sağ ve sol kenar', 'Left and right edge'),
+      t('Desenin yanlarında kalan boş plastik. Plaka ve çerçeve birlikte genişler.', 'The blank plastic beside the design. The stencil and the frame grow together.'),
+      plan(d, { hot: 'edgeX' }),
+    ],
+    edgeY: (d) => [
+      t('Üst ve alt kenar', 'Top and bottom edge'),
+      t('Desenin üstünde ve altında kalan boş plastik. Plaka ve çerçeve birlikte büyür.', 'The blank plastic above and below the design. The stencil and the frame grow together.'),
+      plan(d, { hot: 'edgeY' }),
+    ],
     frameHeight: (d) => [
       t('Çerçeve yüksekliği', 'Frame height'),
       t('Çerçevenin yüzeyden yukarı ölçüsü. Şablondan yüksek olması plakanın kaymasını zorlaştırır.', 'How far the frame rises above the surface. A frame taller than the stencil helps keep it in place.'),
@@ -183,7 +208,16 @@ const Cizim = (() => {
     ],
     rim: (d) => [
       t('Çerçeve', 'Frame'),
-      t('Çerçevenin dış ölçüsü. En büyük parça budur, tablaya sığması gerekir.', 'The outer size of the frame. It is the largest part and has to fit on the bed.'),
+      t('Tablaya sığması gereken en büyük parça. Eni: ', 'The largest part, it has to fit on the bed. Width: ') +
+        [
+          [t('desen', 'design'), d.size[0] - 2 * d.edge[0]],
+          [t('plaka kenarları', 'stencil edges'), 2 * d.edge[0]],
+          [t('boşluk', 'clearance'), 0.5 * d.k],
+          [t('duvarlar', 'walls'), 2 * d.s.frameWall],
+        ]
+          .map(([name, v]) => K.number(v) + ' ' + name)
+          .join(' + ') +
+        ' = ' + K.number(d.frame[0]) + ' mm.',
       plan(d, { box: 'frame', hot: 'frame', wide: K.number(d.frame[0]) + ' mm', tall: K.number(d.frame[1]) + ' mm' }),
     ],
   };
@@ -231,12 +265,12 @@ const Cizim = (() => {
     );
   };
   const model = (d, p, angle, tilt) =>
-    scene(t('Şablonun üç boyutlu görünümü', '3D stencil preview'), stencil(camera(angle, tilt), d, p));
+    scene(t('Şablonun üç boyutlu görünümü', '3D stencil preview'), stencil(camera(angle, tilt, Math.min(1, 220 / (208 + 2 * d.grow[0]), 118 / (106 + 2 * d.grow[1]))), d, p));
 
   // The frame on the painted surface, with the selected stencil in place.
   // Labels are drawn when a text size is given.
   function frame(d, p, steps, angle, tilt, size) {
-    const cam = camera(angle, tilt, 0.88),
+    const cam = camera(angle, tilt, 0.88 * Math.min(1, (262 * d.k) / d.frame[0], (150 * d.k) / d.frame[1])),
       { point } = cam,
       h = d.s.frameHeight / d.k,
       wall = d.s.frameWall / d.k,

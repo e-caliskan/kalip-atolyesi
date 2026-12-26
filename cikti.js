@@ -30,7 +30,10 @@ const Cikti = (() => {
   function printable(d) {
     const wide = d.frame[0] > 272,
       // Very wide frame walls are trimmed so the design still prints at actual size.
-      margin = Math.min(d.frame[0], wide ? 400 : 272) / d.k / 2 - 104;
+      margin = [
+        Math.min(d.frame[0], wide ? 400 : 272) / d.k / 2 - 104,
+        Math.min(d.frame[1], wide ? 235 : 150) / d.k / 2 - 53,
+      ];
     return (
       '<!doctype html><html lang="' +
       Dil.language() +
@@ -79,7 +82,7 @@ const Cikti = (() => {
             ' · ' +
             p.label +
             '</h2>' +
-            K.svg(K.path([PLAKA.outline], '#f3f6f6') + K.path(p.code, '#435958') + K.art(p.steps), 1) +
+            K.svg(K.path([p.outline], '#f3f6f6') + K.path(p.code, '#435958') + K.art(p.steps), 1, p.grow) +
             p.steps
               .map(
                 (l) =>
@@ -97,7 +100,7 @@ const Cikti = (() => {
     const files = {
       [t('STL/00-Cerceve.stl', 'STL/00-Frame.stl')]: K.frameSTL(d),
       [t('SVG/00-Cerceve.svg', 'SVG/00-Frame.svg')]: str(
-        K.svg(K.path(d.rim, '#163d3c'), d.k, d.frame[0] / d.k / 2 - 104),
+        K.svg(K.path(d.rim, '#163d3c'), d.k, [d.frame[0] / d.k / 2 - 104, d.frame[1] / d.k / 2 - 53]),
       ),
       [fileName(d.s) + '.svg']: str(model(d)),
       [t('Boyama-Rehberi.html', 'Painting-Guide.html')]: str(printable(d)),

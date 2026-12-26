@@ -92,7 +92,7 @@ function verifyPlate(where, p, bridge) {
   p.holes.forEach((r, i) => {
     const at = where + ' ' + p.name + ' [' + r[0].map((v) => v.toFixed(1)) + ']';
     assert(area(r) > RULE.area, at + ' açıklığı çok küçük');
-    assert(gap(r, PLAKA.outline, RULE.edge) >= RULE.edge, at + ' plaka kenarına çok yakın');
+    assert(gap(r, p.outline, RULE.edge) >= RULE.edge, at + ' plaka kenarına çok yakın');
     for (const m of p.code) assert(gap(r, m, RULE.marks) >= RULE.marks, at + ' plaka numarasına değiyor');
     p.holes.forEach((q, j) => {
       if (i === j) return;
@@ -160,6 +160,32 @@ for (const T of tested) {
       }
     }
   assert(!Kalip.project({ ...base, width: T.width + 1 }).fit);
+}
+// Plaka kenarı. Alt sınır, üst sınır ve karışık değerlerde plakalar basılabilir kalır.
+for (const T of tested) {
+  const base = { ...Kalip.defaults(T.id), bedX: 600, bedY: 600 },
+    std = Kalip.project(base);
+  for (const [edgeX, edgeY] of [[0.1, 0.1], [0.1, 40], [40, 0.1], [40, 40], [10, 8], [null, 12]])
+    for (const extra of [{}, { set: 'eco', top: 'Ece’nin', bottom: 'Doğum Günü Hatırası' }]) {
+      const d = Kalip.project({ ...base, ...extra, edgeX, edgeY });
+      assert(d.edge.every((v, i) => v >= d.minEdge[i] - 1e-9));
+      if (edgeX === null) assert.equal(d.size[0], std.size[0]);
+      if (edgeX === 10) assert(Math.abs(d.edge[0] - Math.max(10, d.minEdge[0])) < 1e-9);
+      assert(Math.abs(d.size[0] - std.size[0] - 2 * (d.edge[0] - std.edge[0])) < 1e-6);
+      d.plates.forEach((p) => {
+        if (!extra.top) verifyPlate(T.id + ' kenar ' + edgeX + '/' + edgeY, p, RULE.bridge);
+        else for (const r of p.holes) assert(gap(r, p.outline, 2) >= 2 && p.code.every((m) => gap(r, m, 0.6) >= 0.6), T.id + ' yazısı kenara yakın');
+      });
+      verifySTL(Kalip.plateSTL(d.plates[0], d.k, d.s.plate), [...d.size, d.s.plate]);
+      verifySTL(Kalip.frameSTL(d), d.frame);
+      for (const key of ['edgeX', 'edgeY', 'rim', 'size']) assert.doesNotMatch(Cizim.tip(key, d), /NaN|undefined|Infinity/);
+      count += 2;
+    }
+  for (const e of [4, 9, 25]) {
+    const s = { ...Kalip.defaults(T.id), edgeX: e, edgeY: e, bedX: 300, bedY: 300 },
+      w = Kalip.project(s).maxW;
+    assert(Kalip.project({ ...s, width: w }).fit && !Kalip.project({ ...s, width: w + 1 }).fit, T.id + ' en geniş ' + w);
+  }
 }
 // Çerçeve ayarları. Duvar her kenarda istenen genişlikte kalır, iç boşluk değişmez.
 for (const [width, frameWall, frameHeight] of [[196, 2.75, 1.2], [160, 1.5, 1], [196, 2.75, 3], [170, 8, 2.4], [340, 20, 10]]) {

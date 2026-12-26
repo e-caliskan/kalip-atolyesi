@@ -91,8 +91,13 @@
     for (const [key, v] of Object.entries(frame))
       if (!Number.isFinite(v) || v < +$(key).min || v > +$(key).max)
         throw Error(t('Çerçeve ölçüsü aralık dışında.', 'Frame dimension out of range.'));
+    for (const key of ['edgeX', 'edgeY']) {
+      frame[key] = q[key] ?? null;
+      if (frame[key] !== null && !(Number.isFinite(frame[key]) && frame[key] > 0 && frame[key] <= +$(key).max))
+        throw Error(t('Plaka kenarı aralık dışında.', 'Stencil edge out of range.'));
+    }
     return Object.fromEntries(
-      Object.keys(K.defaults(T.id)).map((key) => [key, key === 'theme' ? T.id : (frame[key] ?? q[key])]),
+      Object.keys(K.defaults(T.id)).map((key) => [key, key === 'theme' ? T.id : (key in frame ? frame[key] : q[key])]),
     );
   }
   let s = K.defaults(firstTemplate),
@@ -225,7 +230,7 @@
           text: ['top', 'bottom', 'font'],
           size: ['width'],
           colors: ['colors'],
-          print: ['plate', 'bedX', 'bedY', 'margin', 'frameHeight', 'frameWall'],
+          print: ['plate', 'bedX', 'bedY', 'margin', 'edgeX', 'edgeY', 'frameHeight', 'frameWall'],
         }[b.dataset.reset];
         const base = K.defaults(s.theme);
         commit(Object.fromEntries(keys.map((k) => [k, base[k]])));
@@ -239,15 +244,19 @@
   });
   for (const key of ['top', 'bottom']) $(key).oninput = () => commit({ [key]: $(key).value }, key);
   // The frame height follows the 0.20 mm print layers.
-  const grid = { frameHeight: 0.2, frameWall: 0.05 };
-  for (const key of ['width', 'bedX', 'bedY', 'margin', 'frameHeight', 'frameWall']) {
+  const grid = { frameHeight: 0.2, frameWall: 0.05, edgeX: 0.1, edgeY: 0.1 };
+  // An empty edge stands for the one drawn in the template and is shown with its actual size.
+  const shown = (key) => s[key] === null || key.startsWith('edge') ? +d.edge[key === 'edgeX' ? 0 : 1].toFixed(1) : s[key];
+  for (const key of ['width', 'bedX', 'bedY', 'margin', 'edgeX', 'edgeY', 'frameHeight', 'frameWall']) {
     const el = $(key),
       unit = grid[key] || 1;
     el.onchange = () => {
       const typed = +(Math.round(+el.value / unit) * unit).toFixed(2),
-        n = el.value === '' ? s[key] : Math.min(+el.max, Math.max(+el.min, typed));
-      el.value = n;
-      commit({ [key]: n }, key);
+        n = Math.min(+el.max, Math.max(+el.min, typed));
+      if (el.value === '') {
+        if (key.startsWith('edge')) commit({ [key]: null }, key);
+      } else if (n !== shown(key)) commit({ [key]: n }, key);
+      el.value = shown(key);
     };
     // Apply every complete value while typing, so the viewer follows along.
     el.oninput = () => {
@@ -258,7 +267,7 @@
       if (e.key === 'Enter') el.blur();
     };
   }
-  for (const key of ['frameHeight', 'frameWall'])
+  for (const key of ['edgeX', 'edgeY', 'frameHeight', 'frameWall'])
     $(key).onfocus = () => {
       if (view !== 'frame') setView('frame');
     };
@@ -297,8 +306,9 @@
     $('templateNote').textContent = templateNote(K.theme(s));
     $('undo').disabled = !undo.length;
     $('redo').disabled = !redo.length;
-    for (const key of ['top', 'bottom', 'font', 'width', 'bedX', 'bedY', 'margin', 'frameHeight', 'frameWall'])
-      if ($(key).value !== String(s[key]) && !typing(key)) $(key).value = s[key];
+    d.minEdge.forEach((v, i) => ($(['edgeX', 'edgeY'][i]).min = Math.ceil(v * 10 - 1e-6) / 10));
+    for (const key of ['top', 'bottom', 'font', 'width', 'bedX', 'bedY', 'margin', 'edgeX', 'edgeY', 'frameHeight', 'frameWall'])
+      if ($(key).value !== String(shown(key)) && !typing(key)) $(key).value = shown(key);
     $('printer').value = s.bedX === s.bedY && [220, 256, 300].includes(s.bedX) ? s.bedX : 0;
     $('plate').selectedIndex = [0.4, 0.6, 0.8, 1].indexOf(s.plate);
     $('height').value = K.number(d.art[1]);
@@ -470,7 +480,7 @@
         '</svg>';
     } else if (view === 'plate') {
       $('paper').innerHTML =
-        '<svg viewBox="0 0 208 106" role="img" aria-label="' +
+        '<svg viewBox="' + [-d.grow[0], -d.grow[1], ...plateSize()].join(' ') + '" role="img" aria-label="' +
         t('Şablon açıklıkları', 'Stencil openings') +
         '">' +
         K.path(K.platePath(p), '#344d53') +
@@ -496,6 +506,7 @@
     $('dimY').textContent = K.number(size[1]) + ' mm';
     position();
   }
+  const plateSize = () => [208 + 2 * d.grow[0], 106 + 2 * d.grow[1]];
   const solid = () => view === 'model' || view === 'frame';
   // The painted surface under the frame only changes with the design, not while rotating.
   let surface = [];
@@ -514,12 +525,14 @@
   }
   const vp = $('viewport');
   function position() {
-    const model = solid();
+    const model = solid(),
+      [wide, tall] = view === 'plate' ? plateSize() : [208, 106];
+    $('scene').style.aspectRatio = wide + '/' + tall;
     const mobile = window.innerWidth <= 650,
       extra = mobile ? 68 : vp.clientWidth < 730 ? 112 : 156;
     const w = Math.min(
       (vp.clientWidth - extra) * 0.99,
-      ((vp.clientHeight - (mobile ? 42 : 80)) * 208) / 106,
+      ((vp.clientHeight - (mobile ? 42 : 80)) * wide) / tall,
       1190,
     );
     $('scene').style.width = Math.max(100, w) * (model ? 0.89 : 1) + 'px';
