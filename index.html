@@ -12,7 +12,7 @@
 <header>
   <div class="brand"><svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true"><path d="M2 24 17 16 32 24 17 32Z" fill="#094e48" stroke="#094e48" stroke-width="3" stroke-linejoin="round"/><path d="M2 17 17 9 32 17 17 25Z" fill="#20a88e" stroke="white" stroke-width="5" stroke-linejoin="round"/><path d="M2 17 17 9 32 17 17 25Z" fill="#20a88e" stroke="#20a88e" stroke-width="3" stroke-linejoin="round"/><path d="M2 10 17 2 32 10 17 18Z" fill="#84dcc3" stroke="white" stroke-width="5" stroke-linejoin="round"/><path d="M2 10 17 2 32 10 17 18Z" fill="#84dcc3" stroke="#84dcc3" stroke-width="3" stroke-linejoin="round"/><path d="M11 10 17 7 23 10 17 13Z" fill="white"/></svg>Kalıp</div>
   <span class="sep"></span>
-  <button class="project" id="projectBtn" aria-label="Proje menüsü" data-en-label="Project menu"><i data-icon="folder"></i><span data-en="Cappadocia">Kapadokya</span><i data-icon="chev"></i></button>
+  <button class="project" id="projectBtn" aria-label="Proje menüsü" data-en-label="Project menu"><i data-icon="folder"></i><span id="projectName"></span><i data-icon="chev"></i></button>
   <div class="spacer"></div>
   <div class="language select">
     <span id="langCode" aria-hidden="true">TR</span><i data-icon="chev"></i>
@@ -38,11 +38,14 @@
     </nav>
     <div class="settings">
       <section id="design">
+        <div class="heading"><h2 data-en="Template">Şablon</h2><button class="textBtn" id="allTemplates" data-en="Change">Değiştir</button></div>
+        <button id="template" class="templateCard"><span class="thumb" id="templateThumb"></span><span class="templateInfo"><b id="templateName"></b><small id="templateNote"></small></span><i data-icon="chev"></i></button>
+        <hr>
         <div class="heading"><h2 data-en="Text">Yazılar</h2><button class="square small" data-reset="text" title="Yazıları sıfırla" data-en-title="Reset text"><i data-icon="reset"></i></button></div>
         <label for="top" data-en="Top line">Üst satır</label>
-        <div class="field"><input id="top" maxlength="32" spellcheck="false" autocomplete="off"><input type="color" data-color="10" aria-label="Üst satır rengi" data-en-label="Top line color"></div>
+        <div class="field"><input id="top" maxlength="32" spellcheck="false" autocomplete="off"><input type="color" id="topColor" data-color="0" aria-label="Üst satır rengi" data-en-label="Top line color"></div>
         <label for="bottom" data-en="Bottom line">Alt satır</label>
-        <div class="field"><input id="bottom" maxlength="32" spellcheck="false" autocomplete="off"><input type="color" data-color="9" aria-label="Alt satır rengi" data-en-label="Bottom line color"></div>
+        <div class="field"><input id="bottom" maxlength="32" spellcheck="false" autocomplete="off"><input type="color" id="bottomColor" data-color="0" aria-label="Alt satır rengi" data-en-label="Bottom line color"></div>
         <label for="font" data-en="Font">Yazı tipi</label>
         <div class="field select"><b>Aa</b><select id="font"><option value="Özgün" data-en="Original artwork">Özgün çizim</option></select><i data-icon="chev"></i></div>
         <div id="typeNote" class="note" hidden></div>
@@ -107,9 +110,22 @@
 <input type="file" id="openfile" accept=".json,application/json" hidden>
 <script src="lib/earcut.min.js"></script>
 <script src="lib/fflate.js"></script>
-<script src="assets/kapadokya.js"></script>
+<script src="assets/plaka.js"></script>
 <script src="assets/harfler.js"></script>
 <script src="assets/stiller.js"></script>
+<script src="sablonlar.js"></script>
+<script src="sablonlar/uykucu-ayi.js"></script>
+<script src="sablonlar/kapadokya.js"></script>
+<script src="sablonlar/gokkusagi.js"></script>
+<script src="sablonlar/yelkenli.js"></script>
+<script src="sablonlar/ucak.js"></script>
+<script src="sablonlar/roket.js"></script>
+<script src="sablonlar/tilki.js"></script>
+<script src="sablonlar/filler.js"></script>
+<script src="sablonlar/aslan.js"></script>
+<script src="sablonlar/sallanan-at.js"></script>
+<script src="sablonlar/bebek-ayaklari.js"></script>
+<script src="sablonlar/lale.js"></script>
 <script src="dil.js"></script>
 <script src="motor.js"></script>
 <script src="cikti.js"></script>

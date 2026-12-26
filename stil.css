@@ -396,6 +396,92 @@ input[type='color']:hover {
   right: 12px;
   pointer-events: none;
 }
+.templateCard,
+.template {
+  border: 1px solid #d6dfdf;
+  border-radius: 11px;
+  background: white;
+  text-align: left;
+}
+.templateCard:hover,
+.template:hover {
+  border-color: #9fbdb7;
+  background: #f6faf9;
+}
+.templateCard {
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 12px 7px 7px;
+  gap: 12px;
+  justify-content: flex-start;
+}
+.templateCard .thumb {
+  width: 104px;
+  flex: none;
+}
+.templateCard > i {
+  margin-left: auto;
+  color: #687a7c;
+  transform: rotate(-90deg);
+}
+.thumb {
+  display: block;
+  background: #fffbf3;
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px #1c3d3412;
+  overflow: hidden;
+}
+.thumb svg {
+  width: 100%;
+  height: auto;
+}
+.templateInfo {
+  min-width: 0;
+  white-space: normal;
+}
+.templateInfo b {
+  display: block;
+  font-size: 0.92rem;
+  letter-spacing: -0.25px;
+}
+.templateInfo small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.79rem;
+  font-weight: 400;
+  color: var(--gray);
+}
+.templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(218px, 1fr));
+  gap: 14px;
+}
+.template {
+  position: relative;
+  display: block;
+  padding: 8px;
+}
+.template .templateInfo {
+  display: block;
+  padding: 9px 4px 3px;
+}
+.template em {
+  margin-right: 7px;
+  font-style: normal;
+  color: var(--gray);
+  font-variant-numeric: tabular-nums;
+}
+.template[aria-pressed='true'] {
+  border-color: #087361;
+  box-shadow: 0 0 0 1px #087361;
+  background: #f1fbf8;
+}
+.template > i {
+  position: absolute;
+  right: 13px;
+  bottom: 21px;
+  color: var(--main);
+}
 hr {
   border: 0;
   border-top: 1px solid var(--line);
@@ -881,11 +967,18 @@ dialog {
   max-height: 90dvh;
   box-shadow: 0 24px 90px #12343130;
 }
+dialog.wide {
+  width: min(1010px, 94vw);
+}
 dialog::backdrop {
   background: #142e3854;
   backdrop-filter: blur(3px);
 }
 .dialogTitle {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: white;
   justify-content: space-between;
   padding: 16px 20px 12px 24px;
   border-bottom: 1px solid var(--line);
@@ -1151,6 +1244,26 @@ dialog::backdrop {
   }
 }
 @media (max-width: 650px) {
+  .templates {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .wide #inside {
+    padding: 14px 14px 18px;
+  }
+  .template {
+    padding: 6px;
+  }
+  .template em {
+    display: none;
+  }
+  .template > i {
+    top: 11px;
+    right: 11px;
+    bottom: auto;
+    background: white;
+    border-radius: 50%;
+  }
   header {
     padding: 0 12px;
     gap: 1px;

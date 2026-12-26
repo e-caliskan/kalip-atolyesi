@@ -15,7 +15,16 @@ const Cikti = (() => {
   };
   const sizes = (arr) => arr.map(K.number).join(' × ') + ' mm';
   const str = fflate.strToU8;
-  const json = (s) => JSON.stringify({ version: 1, theme: 'kapadokya', settings: s }, null, 2);
+  const json = ({ theme, ...settings }) => JSON.stringify({ version: 1, theme, settings }, null, 2);
+  const title = (s) => t(...K.theme(s).name);
+  // File names stay ASCII so the kit opens cleanly on every system.
+  const fileName = (s) =>
+    title(s)
+      .replaceAll('ı', 'i')
+      .normalize('NFD')
+      .replace(/[^\w\s-]/g, '')
+      .trim()
+      .replace(/\s+/g, '-');
   const model = (d) => K.svg(K.art(d.layers), d.k);
   const all = (files) => fflate.zipSync(files, { level: 5 });
   function printable(d) {
@@ -30,10 +39,9 @@ const Cikti = (() => {
       '@page{size:' +
       (wide ? 'A3' : 'A4') +
       ' landscape;margin:9mm}@media print{body{max-width:none;margin:0;padding:0;font-size:10pt}.ref svg{max-width:none}.grid{display:block}.step{display:inline-block;width:30%;margin:0 1% 3mm;box-sizing:border-box;vertical-align:top;padding:3mm;font-size:9pt}h1{margin:0 0 2mm;font-size:14pt}h2{font-size:11pt}.instructions{margin-top:2mm}.step p{margin:1mm 0}.step:nth-child(6n+1){break-before:page}}</style>' +
-      t(
-        '<section class="ref"><h1>Kapadokya • Gerçek boyut</h1><p>Çerçeve ',
-        '<section class="ref"><h1>Cappadocia • Actual size</h1><p>Frame ',
-      ) +
+      '<section class="ref"><h1>' +
+      title(d.s) +
+      t(' • Gerçek boyut</h1><p>Çerçeve ', ' • Actual size</h1><p>Frame ') +
       sizes(d.frame) +
       t(' · Desen ', ' · Design ') +
       sizes(d.art) +
@@ -69,7 +77,7 @@ const Cikti = (() => {
             ' · ' +
             p.label +
             '</h2>' +
-            K.svg(K.path([TEMA.outline], '#f3f6f6') + K.path(p.code, '#435958') + K.art(p.steps), 1) +
+            K.svg(K.path([PLAKA.outline], '#f3f6f6') + K.path(p.code, '#435958') + K.art(p.steps), 1) +
             p.steps
               .map(
                 (l) =>
@@ -87,9 +95,9 @@ const Cikti = (() => {
     const files = {
       [t('STL/00-Cerceve.stl', 'STL/00-Frame.stl')]: K.frameSTL(d.k),
       [t('SVG/00-Cerceve.svg', 'SVG/00-Frame.svg')]: str(
-        K.svg(K.path(TEMA.frame, '#163d3c'), d.k, true),
+        K.svg(K.path(PLAKA.frame, '#163d3c'), d.k, true),
       ),
-      [t('Kapadokya.svg', 'Cappadocia.svg')]: str(model(d)),
+      [fileName(d.s) + '.svg']: str(model(d)),
       [t('Boyama-Rehberi.html', 'Painting-Guide.html')]: str(printable(d)),
       [t('Proje.json', 'Project.json')]: str(json(d.s)),
     };
@@ -101,7 +109,7 @@ const Cikti = (() => {
   }
   function test() {
     const files = Object.fromEntries(
-      Object.entries(TEMA.test).map(([name, data]) => [
+      Object.entries(PLAKA.test).map(([name, data]) => [
         t(name, name.replace('Cerceve', 'Frame').replace('Harf', 'Letter')),
         K.to64(data),
       ]),
@@ -114,5 +122,5 @@ const Cikti = (() => {
     );
     return all(files);
   }
-  return { save, archive, json, sizes, model, test, printable };
+  return { save, archive, json, title, fileName, sizes, model, test, printable };
 })();

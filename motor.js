@@ -3,47 +3,46 @@
 const Kalip = (() => {
   const { t } = Dil;
   const fonts = Object.keys(HARFLER);
-  const inks = [...new Set(TEMA.layers.map((v) => v.ink))];
-  const titles = () => [
-    t('Bulutlar', 'Clouds'),
-    t('Güneş ve şeritler', 'Sun and stripes'),
-    t('Balon içi', 'Balloon interior'),
-    t('Peri bacaları', 'Fairy chimneys'),
-    t('Sepet ve gölge', 'Basket and shadow'),
-    t('Dış şeritler', 'Outer stripes'),
-    t('Orta şeritler', 'Middle stripes'),
-    t('Vadi', 'Valley'),
-    t('Tepe', 'Hill'),
-    t('Alt yazı 1', 'Lower text 1'),
-    t('Alt yazı 2 ve kayalar', 'Lower text 2 and rocks'),
-    t('Üst yazı 1', 'Upper text 1'),
-    t('Üst yazı 2 ve pencereler', 'Upper text 2 and windows'),
-  ];
-  const defaults = {
-    top: 'Kaan Alp’in',
-    bottom: 'Anı Sandığı',
-    font: 'Özgün',
-    colors: inks.slice(),
-    width: 196,
-    plate: 0.6,
-    bedX: 220,
-    bedY: 220,
-    margin: 3,
-    set: 'single',
+  const limits = { min: 160, max: 340 };
+  const theme = (s) => Sablonlar.get(s.theme);
+  const defaults = (id) => {
+    const T = Sablonlar.get(id);
+    return {
+      theme: id,
+      top: T.text.top.value,
+      bottom: T.text.bottom.value,
+      font: 'Özgün',
+      colors: T.inks.map((k) => k.color),
+      width: T.width,
+      plate: 0.6,
+      bedX: 220,
+      bedY: 220,
+      margin: 3,
+      set: 'single',
+    };
   };
-  const compact = [
-    [0, 1, 2, 3],
-    [4, 9, 11],
-    [5, 7, 10],
-    [6, 8, 12],
-  ];
-  const groupNames = () => [
-    t('Zemin renkleri', 'Base colors'),
-    t('Sepetler ve yazı', 'Baskets and text'),
-    t('Balon ve vadi', 'Balloon and valley'),
-    t('Son dokunuşlar', 'Finishing touches'),
-  ];
-  const paletteId = TEMA.layers.map((q) => inks.indexOf(q.ink));
+  const plain = (text) => text.trim().replaceAll("'", '’');
+  // The supplied lettering is only valid for the exact wording it was drawn for.
+  const original = (s, slot) => s.font === 'Özgün' && plain(s[slot]) === theme(s).text[slot].value;
+  const fits = (s, k) => 214 * k + 2 * s.margin <= s.bedX + 1e-6 && 112 * k + 2 * s.margin <= s.bedY + 1e-6;
+  const maxWidth = (s) =>
+    Math.min(
+      limits.max,
+      Math.floor(
+        Math.min((s.bedX - 2 * s.margin) / 214, (s.bedY - 2 * s.margin) / 112) * theme(s).width + 1e-7,
+      ),
+    );
+  // Keep the wording, print settings and physical plate size when the template changes.
+  function switchTheme(s, id, colors) {
+    const from = theme(s),
+      base = defaults(id),
+      next = { ...s, theme: id, colors: colors || base.colors };
+    for (const slot of ['top', 'bottom']) if (plain(s[slot]) === from.text[slot].value) next[slot] = base[slot];
+    const scale = s.width / from.width,
+      width = Math.min(limits.max, Math.max(limits.min, Math.round(scale * base.width)));
+    next.width = fits(s, scale) ? Math.max(limits.min, Math.min(width, maxWidth(next))) : width;
+    return next;
+  }
   const number = (n) => Number(n.toFixed(1)).toLocaleString(t('tr-TR', 'en-US'));
   const to64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const pack = (p) =>
@@ -62,10 +61,10 @@ const Kalip = (() => {
       }
     return [a, b, c, d];
   }
-  function row(value, upper, font, errors, notes, k) {
+  function row(value, slot, area, font, errors, notes, k) {
     const glyphs = HARFLER[font],
       line = value.normalize('NFC').trim().replace(/\s+/g, ' ');
-    const token = upper ? t('Üst satır', 'Top line') : t('Alt satır', 'Bottom line');
+    const token = slot === 'top' ? t('Üst satır', 'Top line') : t('Alt satır', 'Bottom line');
     const outputs = [[], []];
     if (!line) {
       errors.push(token + t(' boş kalamaz.', ' cannot be empty.'));
@@ -97,8 +96,11 @@ const Kalip = (() => {
       j++;
     }
     const [l, top, r, b] = bounds(outputs.flat());
-    const [cx, cy, w, h, maxCap] = upper ? [94.3, 38.9, 106, 24.4, 21.6] : [102, 62.9, 100, 17.5, 16.6];
-    const size = Math.min(maxCap, w / (r - l), h / (b - top));
+    const [cx, cy, w, h] = area.box,
+      turn = ((area.angle || 0) * Math.PI) / 180,
+      co = Math.cos(turn),
+      si = Math.sin(turn);
+    const size = Math.min(area.cap, w / (r - l), h / (b - top));
     if (size * k < 7.8)
       errors.push(
         token +
@@ -111,7 +113,11 @@ const Kalip = (() => {
       notes.push(token + t(' için 0,5 mm uçla deneme yap.', ' — test with a 0.5 mm tip.'));
     return outputs.map((pass) =>
       pass.map((loop) =>
-        loop.map(([u, v]) => [cx + (u - (l + r) / 2) * size, cy + (v - (top + b) / 2) * size]),
+        loop.map(([u, v]) => {
+          const x = (u - (l + r) / 2) * size,
+            y = (v - (top + b) / 2) * size;
+          return [cx + x * co - y * si, cy + x * si + y * co];
+        }),
       ),
     );
   }
@@ -154,58 +160,57 @@ const Kalip = (() => {
     );
   }
   function project(s) {
-    const k = s.width / 196,
+    const T = theme(s),
+      k = s.width / T.width,
       errors = [],
       notes = [];
-    const names = titles(),
-      groupsByName = groupNames();
-    const layers = TEMA.layers.map(({ rings }, i) => ({
-      rings,
-      color: s.colors[paletteId[i]],
-      label: names[i],
+    const custom = {};
+    for (const slot of ['top', 'bottom'])
+      if (!original(s, slot))
+        custom[slot] = row(
+          s[slot],
+          slot,
+          T.text[slot],
+          s.font === 'Özgün' ? 'Nunito' : s.font,
+          errors,
+          notes,
+          k,
+        );
+    // Decorations that share a text colour stay in place when the wording changes.
+    const layers = T.layers.map((l, i) => ({
+      rings: l.rings.concat(
+        ...(l.text || []).map(({ slot, pass, rings }) => (custom[slot] ? custom[slot][pass] : rings)),
+      ),
+      color: s.colors[l.ink],
+      label: t(...l.name),
       id: i,
     }));
-    for (const [key, index] of [
-      ['top', 11],
-      ['bottom', 9],
-    ]) {
-      if (s.font === 'Özgün' && s[key].trim().replaceAll("'", '’') === defaults[key]) continue;
-      const split = row(s[key], key === 'top', s.font === 'Özgün' ? 'Nunito' : s.font, errors, notes, k);
-      layers[index].rings = split[0];
-      // Preserve the rock caps and three windows which share the text colours.
-      layers[index + 1].rings = split[1].concat(
-        layers[index + 1].rings.filter((r) => bounds([r])[1] > (key === 'top' ? 79 : 73)),
-      );
-    }
-    const groups = s.set === 'eco' ? compact : layers.map((_, i) => [i]);
+    const groups = s.set === 'eco' ? T.eco : layers.map((_, i) => ({ layers: [i] }));
     const plates = groups.map((group, i) => {
       const name = s.set === 'eco' ? 'E' + (i + 1) : ('0' + (i + 1)).slice(-2);
-      const steps = group.map((l) => layers[l]);
+      const steps = group.layers.map((l) => layers[l]);
       return {
         name,
         steps,
         holes: steps.flatMap((l) => l.rings),
         code: marks(name),
-        label: s.set === 'eco' ? groupsByName[i] : steps[0].label,
+        label: group.name ? t(...group.name) : steps.map((l) => l.label).join(' + '),
       };
     });
     const [x, y, r, b] = bounds(layers.flatMap((l) => l.rings));
-    const fit = 214 * k + 2 * s.margin <= s.bedX + 1e-6 && 112 * k + 2 * s.margin <= s.bedY + 1e-6;
-    const maxW = Math.min(
-      340,
-      Math.floor(Math.min((s.bedX - 2 * s.margin) / 214, (s.bedY - 2 * s.margin) / 112) * 196 + 1e-7),
-    );
+    const fit = fits(s, k),
+      maxW = maxWidth(s);
     const validDesign = !errors.length;
     if (!fit)
       errors.push(
         t('Çerçeve tabla sınırını aşıyor. ', 'The frame exceeds the print bed. ') +
-          (maxW >= 160
+          (maxW >= limits.min
             ? t('Desen enini en fazla ', 'Set the design width to at most ') +
               maxW +
               t(' mm yap.', ' mm.')
             : t('Daha geniş bir tabla seç.', 'Choose a larger bed.')),
       );
-    if (s.width < 185)
+    if (k < 0.94)
       notes.push(
         t(
           'Ölçek küçüldü. İnce köprüleri dilimleyicide kontrol et.',
@@ -216,11 +221,11 @@ const Kalip = (() => {
     const volume = plates.reduce(
       (a, p) =>
         a +
-        s.plate * (area(TEMA.outline) - p.holes.reduce((m, r) => m + area(r), 0)) -
+        s.plate * (area(PLAKA.outline) - p.holes.reduce((m, r) => m + area(r), 0)) -
         0.2 * p.code.reduce((m, r) => m + area(r), 0),
       0,
     );
-    const mass = (volume + 1.2 * (area(TEMA.frame[0]) - area(TEMA.frame[1]))) * k * k * 0.00124;
+    const mass = (volume + 1.2 * (area(PLAKA.frame[0]) - area(PLAKA.frame[1]))) * k * k * 0.00124;
     return {
       s,
       k,
@@ -263,10 +268,10 @@ const Kalip = (() => {
       '</svg>'
     );
   }
-  const platePath = (p) => [TEMA.outline, ...p.holes];
+  const platePath = (p) => [PLAKA.outline, ...p.holes];
   const stencil = (p, k) => svg(path(platePath(p), '#142d35'), k);
   function frameSTL(k) {
-    const src = to64(TEMA.base),
+    const src = to64(PLAKA.base),
       v = new DataView(src.buffer);
     for (let i = 84; i < src.length; i += 50)
       for (let j = i + 12; j < i + 48; j += 12)
@@ -372,10 +377,12 @@ const Kalip = (() => {
     return out;
   }
   return {
-    inks,
+    limits,
+    theme,
     defaults,
+    original,
+    switchTheme,
     fonts,
-    paletteId,
     project,
     number,
     pack,

@@ -49,25 +49,23 @@
     (el) => (el.innerHTML = icon(el.dataset.icon).replace(/^<i[^>]*>|<\/i>$/g, '')),
   );
   for (const font of K.fonts) $('font').add(new Option(font, font));
-  const colorNames = () => [
-    t('Bulutlar', 'Clouds'),
-    t('Güneş ve sarı şeritler', 'Sun and yellow stripes'),
-    t('Kayısı şeritler', 'Apricot stripes'),
-    t('Peri bacaları', 'Fairy chimneys'),
-    t('Sepet ve gölgeler', 'Basket and shadows'),
-    t('Dış şeritler', 'Outer stripes'),
-    t('Turkuaz şeritler', 'Turquoise stripes'),
-    t('Arka vadi', 'Distant valley'),
-    t('Ön tepe', 'Foreground hill'),
-    t('Alt yazı ve kayalar', 'Lower text and rocks'),
-    t('Üst yazı ve pencereler', 'Upper text and windows'),
-  ];
+  const firstTemplate = 'kapadokya';
+  const colorNames = () => K.theme(s).inks.map((k) => t(...k.name));
   const copy = (o) => JSON.parse(JSON.stringify(o)),
-    storageKey = 'kalip.kapadokya.v1';
+    storageKey = 'kalip.proje.v1',
+    colorsKey = 'kalip.renkler.v1',
+    // Projects saved before templates were selectable.
+    oldStorageKey = 'kalip.kapadokya.v1';
   function readFile(str) {
     const item = JSON.parse(str);
-    if (item.version !== 1 || item.theme !== 'kapadokya')
+    if (item?.version !== 1 || typeof item.theme !== 'string')
       throw Error(t('Dosya Kalıp projesi değil.', 'Invalid Kalıp project file.'));
+    const T = Sablonlar.get(item.theme);
+    if (!T)
+      throw Error(
+        t('Bu projenin şablonu kurulu değil: ', 'The template of this project is not installed: ') +
+          item.theme.slice(0, 40),
+      );
     const q = item.settings;
     if (
       !q ||
@@ -76,16 +74,18 @@
       !['eco', 'single'].includes(q.set) ||
       ![0.4, 0.6, 0.8, 1].includes(q.plate) ||
       !Array.isArray(q.colors) ||
-      q.colors.length !== 11 ||
+      q.colors.length !== T.inks.length ||
       !q.colors.every((v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v))
     )
       throw Error(t('Proje ayarları geçersiz.', 'Invalid project settings.'));
     for (const key of ['width', 'bedX', 'bedY', 'margin'])
       if (!Number.isInteger(q[key]) || q[key] < +$(key).min || q[key] > +$(key).max)
         throw Error(t('Ölçü aralık dışında.', 'Dimension out of range.'));
-    return Object.fromEntries(Object.keys(K.defaults).map((key) => [key, q[key]]));
+    return Object.fromEntries(
+      Object.keys(K.defaults(T.id)).map((key) => [key, key === 'theme' ? T.id : q[key]]),
+    );
   }
-  let s = copy(K.defaults),
+  let s = K.defaults(firstTemplate),
     d,
     view = 'result',
     selected = -1,
@@ -102,12 +102,28 @@
     lastKey = '',
     lastTime = 0;
   try {
-    if (localStorage.getItem(storageKey)) s = readFile(localStorage.getItem(storageKey));
+    const saved = localStorage.getItem(storageKey) || localStorage.getItem(oldStorageKey);
+    if (saved) s = readFile(saved);
+  } catch {}
+  // Colours chosen for each template, so browsing the gallery does not lose them.
+  let palettes = {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(colorsKey));
+    for (const T of Sablonlar.list) {
+      const c = saved?.[T.id];
+      if (Array.isArray(c) && c.length === T.inks.length && c.every((v) => /^#[0-9a-f]{6}$/i.test(v)))
+        palettes[T.id] = c;
+    }
   } catch {}
   const colorInput = (name, i) =>
     '<input type="color" data-color="' + i + '" aria-label="' + name + '" title="' + name + '">';
+  let labelled = '';
   function paintLabels() {
-    const names = colorNames();
+    labelled = s.theme;
+    const names = colorNames(),
+      { text } = K.theme(s);
+    $('topColor').dataset.color = text.top.ink;
+    $('bottomColor').dataset.color = text.bottom.ink;
     $('swatches').innerHTML = names.map(colorInput).join('');
     $('paintTools').innerHTML = names
       .map(
@@ -148,7 +164,7 @@
     lastKey = key;
     redo = [];
     s = next;
-    if (patch.set || patch.top !== undefined || patch.bottom !== undefined || patch.font !== undefined) {
+    if (patch.theme || patch.set || patch.top !== undefined || patch.bottom !== undefined || patch.font !== undefined) {
       selected = -1;
       view = 'result';
     }
@@ -201,7 +217,8 @@
           colors: ['colors'],
           print: ['plate', 'bedX', 'bedY', 'margin'],
         }[b.dataset.reset];
-        commit(Object.fromEntries(keys.map((k) => [k, copy(K.defaults[k])])));
+        const base = K.defaults(s.theme);
+        commit(Object.fromEntries(keys.map((k) => [k, base[k]])));
       }),
   );
   document.querySelector('.settings').addEventListener('input', ({ target }) => {
@@ -231,7 +248,7 @@
   $('font').onchange = (e) => commit({ font: e.target.value });
   $('plate').onchange = (e) => commit({ plate: +e.target.value });
   $('fitBed').onclick = () => {
-    if (d.maxW < 160) {
+    if (d.maxW < K.limits.min) {
       notify(t('Bu tabla en küçük çerçeve için yetersiz.', 'Even the smallest frame exceeds this bed.'));
       return;
     }
@@ -243,9 +260,15 @@
   all('[data-set]').forEach((b) => (b.onclick = () => commit({ set: b.dataset.set })));
   function render() {
     d = K.project(s);
+    palettes[s.theme] = s.colors.slice();
     try {
       localStorage.setItem(storageKey, C.json(s));
+      localStorage.setItem(colorsKey, JSON.stringify(palettes));
     } catch {}
+    if (labelled !== s.theme) paintLabels();
+    $('projectName').textContent = $('templateName').textContent = C.title(s);
+    $('templateThumb').innerHTML = thumb(d.layers);
+    $('templateNote').textContent = templateNote(K.theme(s));
     $('undo').disabled = !undo.length;
     $('redo').disabled = !redo.length;
     for (const key of ['top', 'bottom', 'font', 'width', 'bedX', 'bedY', 'margin'])
@@ -255,9 +278,7 @@
     $('height').value = K.number(d.art[1]);
     $('scale').value = s.width;
     $('scale').style.setProperty('--value', ((s.width - 160) / 180) * 100 + '%');
-    const changed =
-      s.font === 'Özgün' &&
-      ['top', 'bottom'].some((key) => s[key].trim().replaceAll("'", '’') !== K.defaults[key]);
+    const changed = s.font === 'Özgün' && ['top', 'bottom'].some((key) => !K.original(s, key));
     $('typeNote').hidden = !changed;
     $('typeNote').textContent = t(
       'Özgün yazı çizimden geliyor. Düzenlediğin satır için Nunito kullanıldı.',
@@ -542,8 +563,9 @@
   };
   vp.onlostpointercapture = () => (drag = null);
   vp.ondblclick = home;
-  function modal(title, body) {
+  function modal(title, body, wide = false) {
     stop();
+    $('modal').classList.toggle('wide', wide);
     $('title').textContent = title;
     $('inside').innerHTML = body;
     if (!$('modal').open) $('modal').showModal();
@@ -558,18 +580,70 @@
   function btn(id, ic, label, cls = 'outline') {
     return '<button id="' + id + '" class="btn full ' + cls + '">' + icon(ic) + label + '</button>';
   }
-  function saveProject() {
-    C.save(t('Kapadokya.json', 'Cappadocia.json'), C.json(s), 'application/json');
+  const thumb = (layers) => '<svg viewBox="0 0 208 106" aria-hidden="true">' + K.art(layers) + '</svg>';
+  const templateNote = (T) =>
+    colorCount(T.inks.length) + ' · ' + T.eco.length + '–' + T.layers.length + t(' plaka', ' stencils');
+  function gallery() {
+    // Every card previews the current wording, so the choice is made on the real result.
+    const card = (T, i) => {
+      const active = T.id === s.theme,
+        next = active ? s : K.switchTheme(s, T.id, palettes[T.id]);
+      return (
+        '<button class="template" data-template="' +
+        T.id +
+        '" aria-pressed="' +
+        active +
+        '"><span class="thumb">' +
+        thumb(K.project(next).layers) +
+        '</span><span class="templateInfo"><b><em>' +
+        ('0' + (i + 1)).slice(-2) +
+        '</em>' +
+        t(...T.name) +
+        '</b><small>' +
+        templateNote(T) +
+        '</small></span>' +
+        (active ? icon('check') : '') +
+        '</button>'
+      );
+    };
+    modal(
+      t('Şablon seç', 'Choose a template'),
+      '<p>' +
+        t(
+          'Yazıların, ölçün ve baskı ayarların korunur. Her şablonun renkleri ayrı saklanır.',
+          'Your text, size and print settings are kept. Colors are stored separately for each template.',
+        ) +
+        '</p><div class="templates">' +
+        Sablonlar.list.map(card).join('') +
+        '</div>',
+      true,
+    );
+    const active = document.querySelector('.template[aria-pressed="true"]');
+    active.focus({ preventScroll: true });
+    active.scrollIntoView({ block: 'nearest' });
   }
+  $('inside').addEventListener('click', ({ target }) => {
+    const id = target.closest('[data-template]')?.dataset.template;
+    if (!id) return;
+    close();
+    if (id === s.theme) return;
+    commit(K.switchTheme(s, id, palettes[id]));
+    home();
+    notify(C.title(s) + t(' şablonu seçildi.', ' template selected.'));
+  });
+  $('template').onclick = $('allTemplates').onclick = gallery;
+  const saveProject = () => C.save(C.fileName(s) + '.json', C.json(s), 'application/json');
   function projectMenu() {
     modal(
-      t('Kapadokya', 'Cappadocia'),
-      btn('saveProject', 'save', t('Projeyi kaydet · JSON', 'Save project · JSON')) +
+      C.title(s),
+      btn('changeTemplate', 'grid', t('Şablon değiştir', 'Change template')) +
+        btn('saveProject', 'save', t('Projeyi kaydet · JSON', 'Save project · JSON')) +
         btn('openProject', 'folder', t('Proje aç', 'Open project')) +
         btn('vector', 'file', t('Renkli SVG indir', 'Download color SVG')) +
         btn('helpMenu', 'guide', t('Kullanım rehberi', 'User guide')) +
         btn('resetAll', 'reset', t('Başlangıç tasarımına dön', 'Restore original design'), 'plain'),
     );
+    $('changeTemplate').onclick = gallery;
     $('saveProject').onclick = () => {
       saveProject();
       close();
@@ -584,7 +658,7 @@
     };
     $('helpMenu').onclick = help;
     $('resetAll').onclick = () => {
-      commit(copy(K.defaults));
+      commit(K.defaults(s.theme));
       tab('design');
       home();
       close();
@@ -605,8 +679,12 @@
       commit(readFile(await f.text()));
       home();
       notify(t('Proje açıldı.', 'Project opened.'));
-    } catch {
-      notify(t('Geçerli bir Kapadokya proje dosyası seç.', 'Choose a valid Cappadocia project file.'));
+    } catch (e) {
+      notify(
+        e instanceof SyntaxError || !e.message
+          ? t('Geçerli bir Kalıp proje dosyası seç.', 'Choose a valid Kalıp project file.')
+          : e.message,
+      );
     } finally {
       e.target.value = '';
     }
@@ -615,16 +693,16 @@
     modal(
       t('Kalıp nasıl kullanılır?', 'How to use Kalıp'),
       t(
-        '<p>Kapadokya temasında her iki yazıyı da istediğin gibi düzenle. İsim ekini ve kesme işaretini üst satıra kendin yaz. Türkçe harfler desteklenir.</p>' +
+        '<p>Tasarım sekmesinden bir şablon seç. Şablonu değiştirdiğinde yazıların, ölçün ve baskı ayarların korunur. Her iki yazıyı da istediğin gibi düzenle. İsim ekini ve kesme işaretini üst satıra kendin yaz. Türkçe harfler desteklenir.</p>' +
           '<h3>Önce boyutu kontrol et</h3><p>Genişlik yaklaşık desen boyutudur. Kesin ölçüyü Baskı sekmesinde görebilirsin. Çerçeve daha büyüktür. Baskı sekmesinde tabla ölçüsünü ve kenar payını kontrol et. Küçük deneme setiyle marker ucunu test et.</p>' +
           '<h3>Setini seç</h3><p><strong>Tek renk</strong> modunda her şablonla bir kalem kullan. <strong>Ekonomik</strong> modda farklı bölgeleri aynı plakada boya. Şeritler boya sırasını, oynat düğmesi birleşen deseni gösterir.</p>' +
           '<h3>Boyamaya başla</h3><p>00 çerçevesini bantla. Numaralar üstte ve kesik köşe sol üstte kalsın. Her şablonu sola ve aşağıya daya. Boya kuruyunca sıradaki plakaya geç. Harflerin eksik yerlerini ikinci geçiş tamamlar.</p>' +
-          '<p>Ayarların bu tarayıcıda saklanır. Başka cihazda devam etmek için Kapadokya menüsünden projeni kaydet. Dosyalar cihazında üretilir.</p>',
-        '<p>Edit both lines of the Cappadocia design. Include any apostrophes and suffixes in the top line. All fonts support Turkish letters.</p>' +
+          '<p>Ayarların bu tarayıcıda saklanır. Başka cihazda devam etmek için üstteki şablon adına dokunup projeni kaydet. Dosyalar cihazında üretilir.</p>',
+        '<p>Choose a template in the Design tab. Your text, size and print settings are kept when you switch. Edit both lines as you like. Include any apostrophes and suffixes in the top line. All fonts support Turkish letters.</p>' +
           '<h3>Check the size</h3><p>Width is approximate. Open Print for exact dimensions. The frame is larger than the design. Check your bed size and margin, then try your marker with the test kit.</p>' +
           '<h3>Choose a kit</h3><p>Use one marker per stencil in <strong>Single color</strong> mode. In <strong>Economy</strong> mode, paint different areas of one stencil in different colors. The strips show the order. Press play to preview each step.</p>' +
           '<h3>Start painting</h3><p>Tape down frame 00. Keep the numbers facing up and the clipped corner at the top left. Align each stencil against the left and bottom edges. Let the ink dry between steps. The second pass fills in the remaining parts of the letters.</p>' +
-          '<p>Your settings are saved in this browser. Save your project from the Cappadocia menu to continue on another device. All files are generated locally.</p>',
+          '<p>Your settings are saved in this browser. To continue on another device, select the template name at the top and save your project. All files are generated locally.</p>',
       ) + btn('trialHelp', 'flask', t('Deneme seti indir · 2,3 g', 'Download test kit · 2.3 g')),
     );
     $('trialHelp').onclick = () => {
@@ -646,7 +724,7 @@
   }
   $('svg').onclick = () =>
     attempt(
-      () => C.save(t('Kapadokya.svg', 'Cappadocia.svg'), C.model(d), 'image/svg+xml;charset=utf-8'),
+      () => C.save(C.fileName(s) + '.svg', C.model(d), 'image/svg+xml;charset=utf-8'),
       false,
     );
   $('frame').onclick = () => C.save(t('00-Cerceve.stl', '00-Frame.stl'), K.frameSTL(d.k));
@@ -661,9 +739,10 @@
         '</svg>' +
         line(
           t('Seçili set', 'Selected kit'),
-          s.set === 'eco'
-            ? t('Ekonomik · 4 şablon', 'Economy · 4 stencils')
-            : t('Tek renk · 13 şablon', 'Single color · 13 stencils'),
+          (s.set === 'eco' ? t('Ekonomik', 'Economy') : t('Tek renk', 'Single color')) +
+            ' · ' +
+            d.plates.length +
+            t(' şablon', ' stencils'),
         ) +
         line(t('Çerçeve', 'Frame'), C.sizes(d.frame)) +
         line(t('Her şablon', 'Each stencil'), C.sizes(d.size) + ' · ' + K.number(s.plate) + ' mm') +
@@ -699,7 +778,7 @@
           try {
             const file = C.archive(d);
             C.save(
-              t('Kapadokya-', 'Cappadocia-') + d.plates.length + t('-Sablon.zip', '-Stencils.zip'),
+              C.fileName(s) + '-' + d.plates.length + t('-Sablon.zip', '-Stencils.zip'),
               file,
               'application/zip',
             );
