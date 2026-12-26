@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08665a">
+<title data-en="Kalıp • Stencil Studio">Kalıp • Şablon Atölyesi</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23056e60' d='M1 10L16 2 31 10 16 18ZM1 16L4 14.5 16 21 28 14.5 31 16 16 24ZM1 22L4 20.5 16 27 28 20.5 31 22 16 30Z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true"><path d="M2 24 17 16 32 24 17 32Z" fill="#094e48" stroke="#094e48" stroke-width="3" stroke-linejoin="round"/><path d="M2 17 17 9 32 17 17 25Z" fill="#20a88e" stroke="white" stroke-width="5" stroke-linejoin="round"/><path d="M2 17 17 9 32 17 17 25Z" fill="#20a88e" stroke="#20a88e" stroke-width="3" stroke-linejoin="round"/><path d="M2 10 17 2 32 10 17 18Z" fill="#84dcc3" stroke="white" stroke-width="5" stroke-linejoin="round"/><path d="M2 10 17 2 32 10 17 18Z" fill="#84dcc3" stroke="#84dcc3" stroke-width="3" stroke-linejoin="round"/><path d="M11 10 17 7 23 10 17 13Z" fill="white"/></svg>Kalıp</div>
+  <span class="sep"></span>
+  <button class="project" id="projectBtn" aria-label="Proje menüsü" data-en-label="Project menu"><i data-icon="folder"></i><span data-en="Cappadocia">Kapadokya</span><i data-icon="chev"></i></button>
+  <div class="spacer"></div>
+  <div class="language select">
+    <span id="langCode" aria-hidden="true">TR</span><i data-icon="chev"></i>
+    <select id="language" aria-label="Dil" data-en-label="Language" title="Dil" data-en-title="Language">
+      <option value="auto">Otomatik</option>
+      <option value="tr" lang="tr">Türkçe</option>
+      <option value="en" lang="en">English</option>
+    </select>
+  </div>
+  <button class="square" id="undo" title="Geri al (Ctrl+Z)" data-en-title="Undo (Ctrl+Z)"><i data-icon="undo"></i></button>
+  <button class="square" id="redo" title="Yinele (Ctrl+Y)" data-en-title="Redo (Ctrl+Y)"><i data-icon="redo"></i></button>
+  <span class="sep rightSep"></span>
+  <button class="square" id="help" title="Kullanım rehberi" data-en-title="User guide"><i data-icon="help"></i></button>
+  <button class="btn outline" id="svg" data-en="Download SVG"><i data-icon="file"></i>SVG indir</button>
+  <button class="btn primary" id="export" aria-label="Baskı setini indir" data-en-label="Download print kit"><i data-icon="download"></i><span class="long" data-en="Download print kit">Baskı setini indir</span><span class="short" data-en="Download">İndir</span></button>
+</header>
+<main>
+  <aside>
+    <nav id="tabs" aria-label="Düzenleme araçları" data-en-label="Editing tools">
+      <button data-tab="design" class="active" data-en="Design"><i data-icon="sliders"></i>Tasarım</button>
+      <button data-tab="colors" data-en="Colors"><i data-icon="palette"></i>Renkler</button>
+      <button data-tab="print" data-en="Print"><i data-icon="printer"></i>Baskı</button>
+    </nav>
+    <div class="settings">
+      <section id="design">
+        <div class="heading"><h2 data-en="Text">Yazılar</h2><button class="square small" data-reset="text" title="Yazıları sıfırla" data-en-title="Reset text"><i data-icon="reset"></i></button></div>
+        <label for="top" data-en="Top line">Üst satır</label>
+        <div class="field"><input id="top" maxlength="32" spellcheck="false" autocomplete="off"><input type="color" data-color="10" aria-label="Üst satır rengi" data-en-label="Top line color"></div>
+        <label for="bottom" data-en="Bottom line">Alt satır</label>
+        <div class="field"><input id="bottom" maxlength="32" spellcheck="false" autocomplete="off"><input type="color" data-color="9" aria-label="Alt satır rengi" data-en-label="Bottom line color"></div>
+        <label for="font" data-en="Font">Yazı tipi</label>
+        <div class="field select"><b>Aa</b><select id="font"><option value="Özgün" data-en="Original artwork">Özgün çizim</option></select><i data-icon="chev"></i></div>
+        <div id="typeNote" class="note" hidden></div>
+        <hr>
+        <div class="heading"><h2 data-en="Design size">Desen ölçüsü</h2><button title="Ölçüyü sıfırla" data-en-title="Reset size" class="square small" data-reset="size"><i data-icon="reset"></i></button></div>
+        <div class="linked">
+          <div><label for="width" data-en="Width">Genişlik</label><div class="field"><input type="number" id="width" min="160" max="340" step="1"><span>mm</span></div></div>
+          <i data-icon="link" title="En ve boy orantılı değişir" data-en-title="Width and height scale together"></i>
+          <div><label for="height" data-en="Height">Yükseklik</label><div class="field locked"><input readonly id="height" tabindex="-1"><span>mm</span></div></div>
+        </div>
+        <input id="scale" type="range" min="160" max="340" step="1" aria-label="Desen genişliği" data-en-label="Design width">
+        <div class="ends"><span>160 mm</span><span id="maxLabel">340 mm</span></div>
+        <hr>
+        <div class="heading"><h2 data-en="Color palette">Renk paleti</h2><button class="textBtn" data-tab="colors" data-en="Edit">Düzenle</button></div>
+        <div id="swatches"></div>
+      </section>
+      <section id="colors" hidden>
+        <div class="heading"><h2 data-en="Marker colors">Marker renkleri</h2><button class="square small" data-reset="colors" title="Renkleri sıfırla" data-en-title="Reset colors"><i data-icon="reset"></i></button></div>
+        <p class="note" data-en="Areas painted with the same marker change together. Select a swatch to change its color.">Aynı kalemle boyanan alanlar birlikte değişir. Renk seçmek için bir kareye dokun.</p>
+        <div id="paintTools"></div>
+      </section>
+      <section id="print" hidden>
+        <div class="heading"><h2 data-en="Print bed">Yazıcı tablası</h2><button data-reset="print" class="square small" title="Baskı ayarlarını sıfırla" data-en-title="Reset print settings"><i data-icon="reset"></i></button></div>
+        <label for="printer" data-en="Bed profile">Tabla profili</label>
+        <div class="field select"><select id="printer"><option value="220">Creality K1C · 220 × 220</option><option value="256">256 × 256 mm</option><option value="300">300 × 300 mm</option><option value="0" data-en="Custom size">Özel ölçü</option></select><i data-icon="chev"></i></div>
+        <div class="pair"><div><label for="bedX" data-en="Width">En</label><div class="field"><input id="bedX" type="number" min="100" max="600"><span>mm</span></div></div><div><label for="bedY" data-en="Depth">Boy</label><div class="field"><input id="bedY" type="number" min="100" max="600"><span>mm</span></div></div></div>
+        <div class="pair"><div><label for="margin" data-en="Margin">Kenar payı</label><div class="field"><input id="margin" type="number" min="0" max="30"><span>mm</span></div></div><div><label for="plate" data-en="Thickness">Kalınlık</label><div class="field select"><select id="plate"><option value=".4" data-en="0.4 mm">0,4 mm</option><option value=".6" data-en="0.6 mm">0,6 mm</option><option value=".8" data-en="0.8 mm">0,8 mm</option><option value="1" data-en="1.0 mm">1,0 mm</option></select><i data-icon="chev"></i></div></div></div>
+        <button class="btn outline full" id="fitBed" data-en="Fit to bed"><i data-icon="fit"></i>Tablaya sığdır</button>
+        <hr>
+        <h2 data-en="Part dimensions">Parça ölçüleri</h2>
+        <div id="spec"></div>
+        <p class="note" data-en="Print each part separately. Use a 0.4 mm nozzle and 0.20 mm layers. Turn off supports and brim.">Her parçayı ayrı bas. 0,4 mm nozül ve 0,20 mm katman için destek ve kenarlık kapalı olsun.</p>
+        <button class="btn outline full" id="frame" data-en="Frame STL"><i data-icon="download"></i>Çerçeve STL</button>
+        <button class="btn plain full" id="trial" data-en="Test kit · 2.3 g"><i data-icon="flask"></i>Deneme seti · 2,3 g</button>
+      </section>
+    </div>
+    <div class="statusArea"><button id="status" data-tab="print"></button></div>
+  </aside>
+  <div class="work">
+    <div class="canvas dotted" id="stage">
+      <div class="tools">
+        <div class="toolGroup"><button id="ruler" title="Ölçüleri göster veya gizle" data-en-title="Toggle dimensions" class="on"><i data-icon="ruler"></i></button><button id="grid" title="Izgarayı göster veya gizle" data-en-title="Toggle grid" class="on"><i data-icon="grid"></i></button></div>
+        <div class="toolGroup views"><button data-view="result" class="on" data-en="Design"><i data-icon="image"></i>Desen</button><button data-view="plate" data-en="Stencil"><i data-icon="layers"></i>Şablon</button><button data-view="model" data-en="3D"><i data-icon="cube"></i>3B</button></div>
+        <div class="toolGroup zoom"><button id="less" title="Uzaklaştır" data-en-title="Zoom out"><i data-icon="minus"></i></button><button id="pct" title="Yakınlaştırmayı sıfırla" data-en-title="Reset zoom">%100</button><button id="more" title="Yakınlaştır" data-en-title="Zoom in"><i data-icon="plus"></i></button><button id="fit" title="Görünümü sıfırla" data-en-title="Reset view"><i data-icon="fit"></i></button></div>
+      </div>
+      <div id="viewport"><div id="scene"><div id="paper"></div><div class="widthLine" id="dimX"></div><div class="heightLine" id="dimY"></div></div></div>
+      <div id="hint"></div>
+      <div id="warning" role="status" hidden></div>
+    </div>
+    <section class="timeline">
+      <div class="row bar"><h2 data-en="Paint order">Boyama sırası</h2><span id="stepCount"></span><div class="spacer"></div>
+        <div class="selector"><button data-set="single" class="on" data-en="Single color">Tek renk</button><button data-set="eco" data-en="Economy">Ekonomik</button></div>
+        <button class="square play" id="play" title="Boyama sırasını oynat" data-en-title="Play paint order"><i data-icon="play"></i></button>
+      </div>
+      <div id="steps" aria-label="Şablon seçimi" data-en-label="Stencil selection"></div>
+      <div class="row info" id="info"></div>
+    </section>
+  </div>
+</main>
+<dialog id="modal"><div class="row dialogTitle"><h2 id="title"></h2><button class="square" id="close" title="Kapat" data-en-title="Close"><i data-icon="x"></i></button></div><div id="inside"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="openfile" accept=".json,application/json" hidden>
+<script src="lib/earcut.min.js"></script>
+<script src="lib/fflate.js"></script>
+<script src="assets/kapadokya.js"></script>
+<script src="assets/harfler.js"></script>
+<script src="assets/stiller.js"></script>
+<script src="dil.js"></script>
+<script src="motor.js"></script>
+<script src="cikti.js"></script>
+<script src="atolye.js"></script>
+</body>
+</html>
