@@ -28,7 +28,9 @@ const Cikti = (() => {
   const model = (d) => K.svg(K.art(d.layers), d.k);
   const all = (files) => fflate.zipSync(files, { level: 5 });
   function printable(d) {
-    const wide = d.frame[0] > 272;
+    const wide = d.frame[0] > 272,
+      // Very wide frame walls are trimmed so the design still prints at actual size.
+      margin = Math.min(d.frame[0], wide ? 400 : 272) / d.k / 2 - 104;
     return (
       '<!doctype html><html lang="' +
       Dil.language() +
@@ -51,7 +53,7 @@ const Cikti = (() => {
         ' yatay, %100, üst ve alt bilgileri kapat.</p>',
         ' landscape, 100% scale. Turn off headers and footers.</p>',
       ) +
-      K.svg(K.art(d.layers), d.k, true) +
+      K.svg(K.art(d.layers), d.k, margin) +
       t(
         '<div class="line"></div><small>50 mm kontrol çizgisi</small></section>',
         '<div class="line"></div><small>50 mm reference line</small></section>',
@@ -93,9 +95,9 @@ const Cikti = (() => {
   function archive(d) {
     if (d.errors.length) throw Error(d.errors[0]);
     const files = {
-      [t('STL/00-Cerceve.stl', 'STL/00-Frame.stl')]: K.frameSTL(d.k),
+      [t('STL/00-Cerceve.stl', 'STL/00-Frame.stl')]: K.frameSTL(d),
       [t('SVG/00-Cerceve.svg', 'SVG/00-Frame.svg')]: str(
-        K.svg(K.path(PLAKA.frame, '#163d3c'), d.k, true),
+        K.svg(K.path(d.rim, '#163d3c'), d.k, d.frame[0] / d.k / 2 - 104),
       ),
       [fileName(d.s) + '.svg']: str(model(d)),
       [t('Boyama-Rehberi.html', 'Painting-Guide.html')]: str(printable(d)),

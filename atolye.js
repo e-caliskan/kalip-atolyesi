@@ -81,8 +81,16 @@
     for (const key of ['width', 'bedX', 'bedY', 'margin'])
       if (!Number.isInteger(q[key]) || q[key] < +$(key).min || q[key] > +$(key).max)
         throw Error(t('Ölçü aralık dışında.', 'Dimension out of range.'));
+    // Projects saved before the frame settings had a 1.2 mm frame whose wall scaled with the design.
+    const frame = {
+      frameHeight: q.frameHeight ?? 1.2,
+      frameWall: q.frameWall ?? Math.floor((275 * q.width) / T.width) / 100,
+    };
+    for (const [key, v] of Object.entries(frame))
+      if (!Number.isFinite(v) || v < +$(key).min || v > +$(key).max)
+        throw Error(t('Çerçeve ölçüsü aralık dışında.', 'Frame dimension out of range.'));
     return Object.fromEntries(
-      Object.keys(K.defaults(T.id)).map((key) => [key, key === 'theme' ? T.id : q[key]]),
+      Object.keys(K.defaults(T.id)).map((key) => [key, key === 'theme' ? T.id : (frame[key] ?? q[key])]),
     );
   }
   let s = K.defaults(firstTemplate),
@@ -215,7 +223,7 @@
           text: ['top', 'bottom', 'font'],
           size: ['width'],
           colors: ['colors'],
-          print: ['plate', 'bedX', 'bedY', 'margin'],
+          print: ['plate', 'bedX', 'bedY', 'margin', 'frameHeight', 'frameWall'],
         }[b.dataset.reset];
         const base = K.defaults(s.theme);
         commit(Object.fromEntries(keys.map((k) => [k, base[k]])));
@@ -228,10 +236,14 @@
     commit({ colors }, 'color' + target.dataset.color);
   });
   for (const key of ['top', 'bottom']) $(key).oninput = () => commit({ [key]: $(key).value }, key);
-  for (const key of ['width', 'bedX', 'bedY', 'margin']) {
-    const el = $(key);
+  // The frame height follows the 0.20 mm print layers.
+  const grid = { frameHeight: 0.2, frameWall: 0.05 };
+  for (const key of ['width', 'bedX', 'bedY', 'margin', 'frameHeight', 'frameWall']) {
+    const el = $(key),
+      unit = grid[key] || 1;
     el.onchange = () => {
-      const n = el.value === '' ? s[key] : Math.min(+el.max, Math.max(+el.min, Math.round(+el.value)));
+      const typed = +(Math.round(+el.value / unit) * unit).toFixed(2),
+        n = el.value === '' ? s[key] : Math.min(+el.max, Math.max(+el.min, typed));
       el.value = n;
       commit({ [key]: n }, key);
     };
@@ -249,7 +261,7 @@
   $('plate').onchange = (e) => commit({ plate: +e.target.value });
   $('fitBed').onclick = () => {
     if (d.maxW < K.limits.min) {
-      notify(t('Bu tabla en küçük çerçeve için yetersiz.', 'Even the smallest frame exceeds this bed.'));
+      notify(d.errors.at(-1));
       return;
     }
     commit({ width: d.maxW });
@@ -271,7 +283,7 @@
     $('templateNote').textContent = templateNote(K.theme(s));
     $('undo').disabled = !undo.length;
     $('redo').disabled = !redo.length;
-    for (const key of ['top', 'bottom', 'font', 'width', 'bedX', 'bedY', 'margin'])
+    for (const key of ['top', 'bottom', 'font', 'width', 'bedX', 'bedY', 'margin', 'frameHeight', 'frameWall'])
       if ($(key).value !== String(s[key])) $(key).value = s[key];
     $('printer').value = s.bedX === s.bedY && [220, 256, 300].includes(s.bedX) ? s.bedX : 0;
     $('plate').selectedIndex = [0.4, 0.6, 0.8, 1].indexOf(s.plate);
@@ -294,7 +306,6 @@
       summary(t('Desen', 'Design'), C.sizes(d.art)) +
       summary(t('Şablon', 'Stencil'), C.sizes(d.size)) +
       summary(t('Çerçeve', 'Frame'), C.sizes(d.frame)) +
-      summary(t('Çerçeve kalınlığı', 'Frame thickness'), t('1,2 mm', '1.2 mm')) +
       summary(t('Tahmini PLA', 'Estimated PLA'), K.number(d.mass) + ' g');
     $('status').classList.toggle('alert', !d.fit);
     $('status').innerHTML =
@@ -694,12 +705,12 @@
       t('Kalıp nasıl kullanılır?', 'How to use Kalıp'),
       t(
         '<p>Tasarım sekmesinden bir şablon seç. Şablonu değiştirdiğinde yazıların, ölçün ve baskı ayarların korunur. Her iki yazıyı da istediğin gibi düzenle. İsim ekini ve kesme işaretini üst satıra kendin yaz. Türkçe harfler desteklenir.</p>' +
-          '<h3>Önce boyutu kontrol et</h3><p>Genişlik yaklaşık desen boyutudur. Kesin ölçüyü Baskı sekmesinde görebilirsin. Çerçeve daha büyüktür. Baskı sekmesinde tabla ölçüsünü ve kenar payını kontrol et. Küçük deneme setiyle marker ucunu test et.</p>' +
+          '<h3>Önce boyutu kontrol et</h3><p>Genişlik yaklaşık desen boyutudur. Kesin ölçüyü Baskı sekmesinde görebilirsin. Çerçeve daha büyüktür. Baskı sekmesinde tabla ölçüsünü ve kenar payını kontrol et. Çerçevenin yüksekliğini ve duvar genişliğini de buradan ayarla. Küçük deneme setiyle marker ucunu test et.</p>' +
           '<h3>Setini seç</h3><p><strong>Tek renk</strong> modunda her şablonla bir kalem kullan. <strong>Ekonomik</strong> modda farklı bölgeleri aynı plakada boya. Şeritler boya sırasını, oynat düğmesi birleşen deseni gösterir.</p>' +
           '<h3>Boyamaya başla</h3><p>00 çerçevesini bantla. Numaralar üstte ve kesik köşe sol üstte kalsın. Her şablonu sola ve aşağıya daya. Boya kuruyunca sıradaki plakaya geç. Harflerin eksik yerlerini ikinci geçiş tamamlar.</p>' +
           '<p>Ayarların bu tarayıcıda saklanır. Başka cihazda devam etmek için üstteki şablon adına dokunup projeni kaydet. Dosyalar cihazında üretilir.</p>',
         '<p>Choose a template in the Design tab. Your text, size and print settings are kept when you switch. Edit both lines as you like. Include any apostrophes and suffixes in the top line. All fonts support Turkish letters.</p>' +
-          '<h3>Check the size</h3><p>Width is approximate. Open Print for exact dimensions. The frame is larger than the design. Check your bed size and margin, then try your marker with the test kit.</p>' +
+          '<h3>Check the size</h3><p>Width is approximate. Open Print for exact dimensions. The frame is larger than the design. Check your bed size and margin. You can also set the frame height and wall width there. Then try your marker with the test kit.</p>' +
           '<h3>Choose a kit</h3><p>Use one marker per stencil in <strong>Single color</strong> mode. In <strong>Economy</strong> mode, paint different areas of one stencil in different colors. The strips show the order. Press play to preview each step.</p>' +
           '<h3>Start painting</h3><p>Tape down frame 00. Keep the numbers facing up and the clipped corner at the top left. Align each stencil against the left and bottom edges. Let the ink dry between steps. The second pass fills in the remaining parts of the letters.</p>' +
           '<p>Your settings are saved in this browser. To continue on another device, select the template name at the top and save your project. All files are generated locally.</p>',
@@ -727,7 +738,7 @@
       () => C.save(C.fileName(s) + '.svg', C.model(d), 'image/svg+xml;charset=utf-8'),
       false,
     );
-  $('frame').onclick = () => C.save(t('00-Cerceve.stl', '00-Frame.stl'), K.frameSTL(d.k));
+  $('frame').onclick = () => C.save(t('00-Cerceve.stl', '00-Frame.stl'), K.frameSTL(d));
   $('trial').onclick = () =>
     C.save(t('Kalip-Deneme.zip', 'Kalip-Test.zip'), C.test(), 'application/zip');
   $('export').onclick = () => {

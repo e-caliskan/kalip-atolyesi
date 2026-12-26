@@ -27,9 +27,13 @@ Dil değiştirdiğinde tasarım yazıları, seçili stil, renkler, ölçüler ve
 
 ## Baskı
 
-Varsayılan profilde tabla 220 × 220 mm, kenar payı her yanda 3 mm. Desenin eni şablona göre 182–196 mm, şablon 208 × 106 mm ve çerçeve 214 × 112 mm. Şablon enini değiştirirsen çerçeveyi de yeni setle birlikte yeniden bas. PLA tahmini model hacmi ve 1,24 g/cm³ yoğunluk üzerinden hesaplanır.
+Varsayılan profilde tabla 220 × 220 mm, kenar payı her yanda 3 mm. Desenin eni şablona göre 182–196 mm, şablon 208 × 106 mm ve çerçeve 214 × 112 × 1,2 mm. Şablon enini değiştirirsen çerçeveyi de yeni setle birlikte yeniden bas.
 
-1. Önce Baskı sekmesindeki sabit boyutlu küçük deneme setini bas. A harfinin iki geçişini, marker ucunu ve çerçeve boşluğunu dene. Deneme seti yeni metne veya kalınlığa göre değişmez.
+Baskı sekmesindeki Çerçeve bölümünden yüksekliği 1–10 mm, duvar genişliğini 1,5–20 mm arasında ayarla. Yükseklik 0,2 mm'lik katmanlara yuvarlanır. Duvar dışa doğru genişler ve desen enini değiştirdiğinde aynı genişlikte kalır. Çerçeve tabladan taşarsa uygulama uygun desen enini ve duvar genişliğini yazar.
+
+PLA tahmini model hacmi ve 1,24 g/cm³ yoğunluk üzerinden hesaplanır.
+
+1. Önce Baskı sekmesindeki sabit boyutlu küçük deneme setini bas. A harfinin iki geçişini, marker ucunu ve çerçeve boşluğunu dene. Deneme seti yeni metne, kalınlığa veya çerçeve ayarlarına göre değişmez.
 2. STL dosyaları milimetre birimindedir. 0,4 mm nozül, 0,20 mm ilk ve sonraki katmanlar, %100 dolgu ile düz bas. Destek, etek ve kenarlık kapalı olsun. Numaralar yukarı bakar. Her parçayı ayrı bas. Dilimleyicide özellikle ince köprüleri kontrol et.
 3. Kesik köşe sol üstte olacak şekilde çerçeveyi bantla. Bir defada yalnız bir plakayı sola ve aşağıya yasla. Mürekkep yüzeyde dağılabiliyorsa önce görünmeyen bir yerde dene. Numaraları ve sağdaki tutma çentiğini boyama. Sonraki plakayı boya kuruyunca yerleştir.
 
@@ -41,9 +45,9 @@ Varsayılan profilde tabla 220 × 220 mm, kenar payı her yanda 3 mm. Desenin en
 | dil.js | Otomatik dil algılama, dil tercihi ve arayüz çevirileri |
 | sablonlar.js | Şablon kaydı ve biçim denetimi |
 | sablonlar | Her şablon için renkler, yazı alanları, milimetre cinsinden konturlar ve plaka grupları |
-| assets/plaka.js | Bütün şablonların ortak plaka dış sınırı, çerçevesi ve deneme modelleri |
+| assets/plaka.js | Bütün şablonların ortak plaka dış sınırı, çerçeve boşluğu ve deneme modelleri |
 | assets/harfler.js ve assets/stiller.js | Sekiz yazı tipinin iki geçişli vektör harf kesitleri |
-| motor.js | Metnin alana sığdırılması, ölçü denetimi, renk ve plaka grupları, SVG ve ikili STL üretimi |
+| motor.js | Metnin alana sığdırılması, ölçü denetimi, renk ve plaka grupları, çerçeve, SVG ve ikili STL üretimi |
 | cikti.js | ZIP, renk rehberi, tekil çıktı ve proje kaydı |
 | atolye.js | Önizlemeler, yakınlaştırma, sürükleme, geri al ve yerel kayıt |
 | araclar | Görselden şablon üreten Node aracı, tarifler ve [şablon ekleme kılavuzu](araclar/OKU.md) |

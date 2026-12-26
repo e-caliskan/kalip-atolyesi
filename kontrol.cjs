@@ -121,7 +121,7 @@ for (const T of tested) {
   for (const settings of [
     {},
     { set: 'eco' },
-    { top: 'Öykü’nün', bottom: 'İlk Yılım', font: 'Nunito', plate: 0.4, width: Math.round(T.width * 0.9) },
+    { top: 'Öykü’nün', bottom: 'İlk Yılım', font: 'Nunito', plate: 0.4, width: Math.round(T.width * 0.9), frameWall: 5, frameHeight: 2 },
     { top: 'Çağrı’nın', font: 'Montserrat', width: Math.round(T.width * 1.3), plate: 0.8, bedX: 300, bedY: 300, set: 'eco' },
   ]) {
     const d = Kalip.project({ ...base, ...settings });
@@ -134,7 +134,7 @@ for (const T of tested) {
     assert.equal(saved.theme, T.id);
     assert.deepEqual(saved.settings, rest);
     assert(z[Cikti.fileName(d.s) + '.svg'], T.id + ' renkli SVG eksik');
-    verifySTL(z['STL/00-Cerceve.stl'], [...d.frame, 1.2]);
+    verifySTL(z['STL/00-Cerceve.stl'], d.frame);
     count++;
     for (const p of d.plates) {
       verifySTL(z['STL/' + p.name + '.stl'], [...d.size, d.s.plate]);
@@ -161,6 +161,44 @@ for (const T of tested) {
     }
   assert(!Kalip.project({ ...base, width: T.width + 1 }).fit);
 }
+// Çerçeve ayarları. Duvar her kenarda istenen genişlikte kalır, iç boşluk değişmez.
+for (const [width, frameWall, frameHeight] of [[196, 2.75, 1.2], [160, 1.5, 1], [196, 2.75, 3], [170, 8, 2.4], [340, 20, 10]]) {
+  const d = Kalip.project({ ...Kalip.defaults('kapadokya'), width, frameWall, frameHeight, bedX: 600, bedY: 600 });
+  const near = (a, b, what) => assert(Math.abs(a - b) < 0.01, what + ': ' + a + ' ≠ ' + b);
+  assert(d.fit);
+  near(d.frame[0], 208.5 * d.k + 2 * frameWall, 'çerçeve eni');
+  near(d.frame[1], 106.5 * d.k + 2 * frameWall, 'çerçeve boyu');
+  const [outer, inner] = d.rim;
+  assert.deepEqual(inner, PLAKA.pocket);
+  inner.forEach((a, i) => {
+    const b = inner[(i + 1) % 5];
+    near(toSegment([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], outer[i], outer[(i + 1) % 5]) * d.k, frameWall, 'duvar');
+  });
+  const stl = Kalip.frameSTL(d);
+  verifySTL(stl, d.frame);
+  // Yüzeyler dışa bakıyorsa hacim artıdır. Dört orta çizgi 0,4 mm derindir.
+  const v = new DataView(stl.buffer);
+  let volume = 0;
+  for (let p = 84; p < stl.length; p += 50) {
+    const [a, b, c] = [0, 1, 2].map((i) => [0, 4, 8].map((j) => v.getFloat32(p + 12 + 12 * i + j, true)));
+    volume +=
+      (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+  }
+  const flat = (area(outer) - area(inner)) * d.k ** 2;
+  assert(Math.abs(volume - flat * frameHeight + 4 * 0.4 * 0.9 * d.k * frameWall) < 0.05, 'çerçeve hacmi');
+  count++;
+}
+// Tablaya sığmayan duvar için verilen iki öneri de işe yarar.
+const thick = { ...Kalip.defaults('kapadokya'), frameWall: 8 };
+const advice = Kalip.project(thick);
+assert(!advice.fit);
+assert.match(advice.errors[0], /desen enini en fazla 186 mm veya çerçeve duvarını en fazla 2,75 mm/);
+const said = (s) => Kalip.project({ ...thick, ...s }).errors[0];
+assert.match(said({ width: 160, frameWall: 20, bedX: 200 }), /Baskı için çerçeve duvarını en fazla 11,85 mm yap/);
+assert.match(said({ width: 340, frameWall: 20, bedX: 200 }), /Desen enini ve çerçeve duvarını küçült/);
+assert.match(said({ width: 160, bedX: 170 }), /Daha geniş bir tabla seç/);
+assert(Kalip.project({ ...thick, width: 186 }).fit && !Kalip.project({ ...thick, width: 187 }).fit);
+assert(Kalip.project({ ...thick, frameWall: 2.75 }).fit && !Kalip.project({ ...thick, frameWall: 2.8 }).fit);
 if (only) {
   console.log(only + ': ' + count + ' STL doğrulandı.');
   process.exit();

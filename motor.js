@@ -3,7 +3,7 @@
 const Kalip = (() => {
   const { t } = Dil;
   const fonts = Object.keys(HARFLER);
-  const limits = { min: 160, max: 340 };
+  const limits = { min: 160, max: 340, wall: 1.5 };
   const theme = (s) => Sablonlar.get(s.theme);
   const defaults = (id) => {
     const T = Sablonlar.get(id);
@@ -18,18 +18,25 @@ const Kalip = (() => {
       bedX: 220,
       bedY: 220,
       margin: 3,
+      frameHeight: 1.2,
+      frameWall: 2.75,
       set: 'single',
     };
   };
   const plain = (text) => text.trim().replaceAll("'", '’');
   // The supplied lettering is only valid for the exact wording it was drawn for.
   const original = (s, slot) => s.font === 'Özgün' && plain(s[slot]) === theme(s).text[slot].value;
-  const fits = (s, k) => 214 * k + 2 * s.margin <= s.bedX + 1e-6 && 112 * k + 2 * s.margin <= s.bedY + 1e-6;
+  // The pocket scales with the design, the wall around it keeps its real width.
+  const pocket = [208.5, 106.5];
+  const room = (s) => [s.bedX - 2 * s.margin, s.bedY - 2 * s.margin];
+  const maxWall = (s, k) =>
+    Math.floor(Math.min(...room(s).map((v, i) => (v - pocket[i] * k) / 2)) * 20 + 1e-6) / 20;
+  const fits = (s, k) => room(s).every((v, i) => pocket[i] * k + 2 * s.frameWall <= v + 1e-6);
   const maxWidth = (s) =>
     Math.min(
       limits.max,
       Math.floor(
-        Math.min((s.bedX - 2 * s.margin) / 214, (s.bedY - 2 * s.margin) / 112) * theme(s).width + 1e-7,
+        Math.min(...room(s).map((v, i) => (v - 2 * s.frameWall) / pocket[i])) * theme(s).width + 1e-7,
       ),
     );
   // Keep the wording, print settings and physical plate size when the template changes.
@@ -43,7 +50,7 @@ const Kalip = (() => {
     next.width = fits(s, scale) ? Math.max(limits.min, Math.min(width, maxWidth(next))) : width;
     return next;
   }
-  const number = (n) => Number(n.toFixed(1)).toLocaleString(t('tr-TR', 'en-US'));
+  const number = (n, digits = 1) => Number(n.toFixed(digits)).toLocaleString(t('tr-TR', 'en-US'));
   const to64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const pack = (p) =>
     p.map((r) => 'M' + r.map((v) => v.map((t) => +t.toFixed(4)).join(' ')).join('L') + 'Z').join('');
@@ -201,15 +208,21 @@ const Kalip = (() => {
     const fit = fits(s, k),
       maxW = maxWidth(s);
     const validDesign = !errors.length;
-    if (!fit)
+    if (!fit) {
+      const wall = maxWall(s, k),
+        ways = [];
+      if (maxW >= limits.min) ways.push(t('desen enini en fazla ', 'the design width to at most ') + maxW + ' mm');
+      if (wall >= limits.wall)
+        ways.push(t('çerçeve duvarını en fazla ', 'the frame wall to at most ') + number(wall, 2) + ' mm');
       errors.push(
         t('Çerçeve tabla sınırını aşıyor. ', 'The frame exceeds the print bed. ') +
-          (maxW >= limits.min
-            ? t('Desen enini en fazla ', 'Set the design width to at most ') +
-              maxW +
-              t(' mm yap.', ' mm.')
-            : t('Daha geniş bir tabla seç.', 'Choose a larger bed.')),
+          (ways.length
+            ? t('Baskı için ', 'Set ') + ways.join(t(' veya ', ' or ')) + t(' yap.', '.')
+            : maxWidth({ ...s, frameWall: limits.wall }) >= limits.min
+              ? t('Desen enini ve çerçeve duvarını küçült.', 'Reduce both the design width and the frame wall.')
+              : t('Daha geniş bir tabla seç.', 'Choose a larger bed.')),
       );
+    }
     if (k < 0.94)
       notes.push(
         t(
@@ -225,7 +238,8 @@ const Kalip = (() => {
         0.2 * p.code.reduce((m, r) => m + area(r), 0),
       0,
     );
-    const mass = (volume + 1.2 * (area(PLAKA.frame[0]) - area(PLAKA.frame[1]))) * k * k * 0.00124;
+    const rim = frame(s.frameWall / k);
+    const mass = (volume + s.frameHeight * (area(rim[0]) - area(rim[1]))) * k * k * 0.00124;
     return {
       s,
       k,
@@ -237,7 +251,8 @@ const Kalip = (() => {
       plates,
       maxW,
       art: [(r - x) * k, (b - y) * k],
-      frame: [214 * k, 112 * k],
+      rim,
+      frame: [...pocket.map((v) => v * k + 2 * s.frameWall), s.frameHeight],
       size: [208 * k, 106 * k],
       mass,
     };
@@ -254,15 +269,17 @@ const Kalip = (() => {
   const round = (t) => +t.toFixed(4);
   const path = (rr, c) => '<path fill="' + c + '" fill-rule="evenodd" d="' + pack(rr) + '"/>';
   const art = (layers) => layers.map((l) => path(l.rings, l.color)).join('');
-  function svg(body, k = 1, frame = false) {
-    const [w, h, x, y] = frame ? [214, 112, -3, -3] : [208, 106, 0, 0];
+  // Margin around the plate, in plate units.
+  function svg(body, k = 1, margin = 0) {
+    const w = 208 + 2 * margin,
+      h = 106 + 2 * margin;
     return (
       '<svg xmlns="http://www.w3.org/2000/svg" width="' +
       round(w * k) +
       'mm" height="' +
       round(h * k) +
       'mm" viewBox="' +
-      [x, y, w, h].join(' ') +
+      [-margin, -margin, w, h].map(round).join(' ') +
       '">' +
       body +
       '</svg>'
@@ -270,13 +287,58 @@ const Kalip = (() => {
   }
   const platePath = (p) => [PLAKA.outline, ...p.holes];
   const stencil = (p, k) => svg(path(platePath(p), '#142d35'), k);
-  function frameSTL(k) {
-    const src = to64(PLAKA.base),
-      v = new DataView(src.buffer);
-    for (let i = 84; i < src.length; i += 50)
-      for (let j = i + 12; j < i + 48; j += 12)
-        for (let b of [j, j + 4]) v.setFloat32(b, v.getFloat32(b, true) * k, true);
-    return src;
+  // Outer and inner outline of the frame in plate units. The clipped corner gets the same wall.
+  function frame(wall) {
+    const inner = PLAKA.pocket,
+      [[right, top], , [left, bottom], [, cut]] = inner,
+      c = cut - wall * (Math.SQRT2 - 1);
+    return [
+      [
+        [right + wall, top - wall],
+        [right + wall, bottom + wall],
+        [left - wall, bottom + wall],
+        [left - wall, c],
+        [c, top - wall],
+      ],
+      inner,
+    ];
+  }
+  // A flat ring with a shallow centring groove in the middle of each straight side.
+  function frameSTL({ k, s, rim }) {
+    const [[right, top], , [left, bottom]] = rim[0],
+      place = ([x, y]) => [(x - left) * k, (bottom - y) * k],
+      high = s.frameHeight,
+      low = high - 0.4,
+      mesh = [],
+      stops = [];
+    rim[0].forEach((p, i) => {
+      const q = rim[0][(i + 1) % 5],
+        r = rim[1][i];
+      stops.push({ out: place(p), in: place(r), groove: false });
+      if (i === 3) return;
+      const axis = p[0] === q[0] ? 1 : 0,
+        step = Math.sign(q[axis] - p[axis]) * 0.45;
+      for (const side of [-1, 1]) {
+        const at = (corner) => place(corner.map((v, j) => (j === axis ? [104, 53][axis] + side * step : v)));
+        stops.push({ out: at(p), in: at(r), groove: side < 0 });
+      }
+    });
+    const quad = (a, b, c, d) => mesh.push([a, b, c], [a, c, d]);
+    stops.forEach((a, i) => {
+      const b = stops[(i + 1) % stops.length],
+        before = stops.at(i - 1).groove,
+        z = a.groove ? low : high;
+      quad([...a.out, 0], [...b.out, 0], [...b.in, 0], [...a.in, 0]);
+      quad([...a.in, z], [...b.in, z], [...b.out, z], [...a.out, z]);
+      for (const [from, to] of a.groove ? [[0, low]] : [[0, low], [low, high]]) {
+        quad([...b.out, from], [...a.out, from], [...a.out, to], [...b.out, to]);
+        quad([...a.in, from], [...b.in, from], [...b.in, to], [...a.in, to]);
+      }
+      if (a.groove === before) return;
+      const [p, q] = a.groove ? [a.in, a.out] : [a.out, a.in];
+      quad([...p, low], [...q, low], [...q, high], [...p, high]);
+    });
+    return binary(mesh);
   }
   function flatFace(loops) {
     const pts = loops.flat(),
