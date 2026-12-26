@@ -27,6 +27,8 @@
     image:
       'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM3 17l5-5 4 4 4-5 5 6M10 8a1.4 1.4 0 1 1-2.8 0 1.4 1.4 0 1 1 2.8 0',
     layers: 'm2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5',
+    frame: 'M4 7 7 4h13v16H4ZM8 9l1-1h7v8H8Z',
+    info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10h.01',
     cube: 'm12 2 9 5v10l-9 5-9-5V7Zm0 20V12M3 7l9 5 9-5',
     minus: 'M5 12h14',
     plus: 'M5 12h14M12 5v14',
@@ -185,7 +187,7 @@
     s = from.pop();
     lastKey = '';
     selected = -1;
-    view = 'result';
+    if (view !== 'frame') view = 'result';
     render();
   }
   $('undo').onclick = () => historyMove(undo, redo);
@@ -247,10 +249,19 @@
       el.value = n;
       commit({ [key]: n }, key);
     };
+    // Apply every complete value while typing, so the viewer follows along.
+    el.oninput = () => {
+      const n = +(Math.round(+el.value / unit) * unit).toFixed(2);
+      if (el.value !== '' && +el.value >= +el.min && +el.value <= +el.max) commit({ [key]: n }, key);
+    };
     el.onkeydown = (e) => {
       if (e.key === 'Enter') el.blur();
     };
   }
+  for (const key of ['frameHeight', 'frameWall'])
+    $(key).onfocus = () => {
+      if (view !== 'frame') setView('frame');
+    };
   $('scale').oninput = (e) => commit({ width: +e.target.value }, 'width');
   $('printer').onchange = (e) => {
     const n = +e.target.value;
@@ -270,6 +281,8 @@
     );
   };
   all('[data-set]').forEach((b) => (b.onclick = () => commit({ set: b.dataset.set })));
+  // A number field keeps the text being typed until it loses focus.
+  const typing = (key) => $(key).type === 'number' && $(key) === document.activeElement;
   function render() {
     d = K.project(s);
     palettes[s.theme] = s.colors.slice();
@@ -278,13 +291,14 @@
       localStorage.setItem(colorsKey, JSON.stringify(palettes));
     } catch {}
     if (labelled !== s.theme) paintLabels();
+    for (const update of helpNames) update();
     $('projectName').textContent = $('templateName').textContent = C.title(s);
     $('templateThumb').innerHTML = thumb(d.layers);
     $('templateNote').textContent = templateNote(K.theme(s));
     $('undo').disabled = !undo.length;
     $('redo').disabled = !redo.length;
     for (const key of ['top', 'bottom', 'font', 'width', 'bedX', 'bedY', 'margin', 'frameHeight', 'frameWall'])
-      if ($(key).value !== String(s[key])) $(key).value = s[key];
+      if ($(key).value !== String(s[key]) && !typing(key)) $(key).value = s[key];
     $('printer').value = s.bedX === s.bedY && [220, 256, 300].includes(s.bedX) ? s.bedX : 0;
     $('plate').selectedIndex = [0.4, 0.6, 0.8, 1].indexOf(s.plate);
     $('height').value = K.number(d.art[1]);
@@ -301,11 +315,12 @@
       if (b.value.toUpperCase() !== c.toUpperCase()) b.value = c;
     });
     s.colors.forEach((c, i) => ($('hex' + i).textContent = c));
-    const summary = (key, t) => '<div class="spec"><span>' + key + '</span><b>' + t + '</b></div>';
+    const summary = (key, t, help) =>
+      '<div class="spec"' + (help ? ' data-help="' + help + '"' : '') + '><span>' + key + '</span><b>' + t + '</b></div>';
     $('spec').innerHTML =
-      summary(t('Desen', 'Design'), C.sizes(d.art)) +
-      summary(t('Şablon', 'Stencil'), C.sizes(d.size)) +
-      summary(t('Çerçeve', 'Frame'), C.sizes(d.frame)) +
+      summary(t('Desen', 'Design'), C.sizes(d.art), 'art') +
+      summary(t('Şablon', 'Stencil'), C.sizes(d.size), 'size') +
+      summary(t('Çerçeve', 'Frame'), C.sizes(d.frame), 'rim') +
       summary(t('Tahmini PLA', 'Estimated PLA'), K.number(d.mass) + ' g');
     $('status').classList.toggle('alert', !d.fit);
     $('status').innerHTML =
@@ -355,11 +370,12 @@
         )
         .join('');
     draw();
+    if (tipFor) showTip(tipFor);
   }
   function setView(name) {
     stop();
     view = name;
-    if (name !== 'result' && selected === -1) selected = 0;
+    if (['plate', 'model'].includes(name) && selected === -1) selected = 0;
     if (name === 'result') selected = -1;
     home();
     draw();
@@ -370,7 +386,7 @@
     if (!btn) return;
     stop();
     selected = +btn.dataset.index;
-    if (selected < 0) view = 'result';
+    if (selected < 0 && view !== 'frame') view = 'result';
     draw();
   };
   function stepTo(i) {
@@ -409,7 +425,8 @@
       b.setAttribute('aria-pressed', +b.dataset.index === selected);
     });
     const p = d.plates[selected],
-      isArt = view === 'result';
+      isArt = view === 'result',
+      isFrame = view === 'frame';
     $('info').innerHTML = p
       ? '<b>' +
         p.name +
@@ -421,6 +438,15 @@
         icon('download') +
         t(' STL indir', ' Download STL') +
         '</button>'
+      : isFrame
+        ? '<b>00 · ' +
+          t('Çerçeve', 'Frame') +
+          '</b><span class="bullet">·</span><span>' +
+          C.sizes(d.frame) +
+          '</span>' +
+          (d.fit
+            ? '<button class="textBtn" id="oneFrame">' + icon('download') + t(' STL indir', ' Download STL') + '</button>'
+            : '')
       : icon('palette') +
         colorCount(new Set(s.colors).size) +
         '<span class="bullet">·</span>' +
@@ -431,8 +457,9 @@
         '<span class="bullet">·</span>≈ ' +
         Math.round(d.mass) +
         ' g PLA';
+    if ($('oneFrame')) $('oneFrame').onclick = () => $('frame').click();
     if (p) $('one').onclick = () => attempt(() => C.save(p.name + '.stl', K.plateSTL(p, d.k, s.plate)));
-    $('paper').className = isArt ? '' : view === 'plate' ? 'stencil' : 'model';
+    $('paper').className = isArt ? '' : { plate: 'stencil', model: 'model', frame: 'framed' }[view];
     if (isArt) {
       const steps = p ? d.plates.slice(0, selected + 1).flatMap((a) => a.steps) : d.layers;
       $('paper').innerHTML =
@@ -450,9 +477,11 @@
         K.path(p.code, '#a6b9bc') +
         K.art(p.steps) +
         '</svg>';
-    } else drawMesh(p);
+    } else drawSolid();
     $('hint').innerHTML =
-      view === 'model'
+      isFrame
+        ? icon('frame') + t('Sürükleyerek döndür · Tekerlekle yakınlaştır', 'Drag to rotate · Scroll to zoom')
+        : view === 'model'
         ? icon('cube') +
           t('Sürükleyerek döndür · ', 'Drag to rotate · ') +
           K.number(s.plate) +
@@ -467,42 +496,25 @@
     $('dimY').textContent = K.number(size[1]) + ' mm';
     position();
   }
-  // Orthographic projection of both faces and the exposed walls of every cutout.
-  function drawMesh(p) {
-    const c = Math.cos(angle),
-      sn = Math.sin(angle),
-      u = Math.cos(tilt),
-      v = Math.sin(tilt),
-      h = s.plate / d.k;
-    const rings = K.platePath(p);
-    function xyz([x, y], z) {
-      x -= 104;
-      y -= 53;
-      return [104 + x * c - y * sn, 53 + u * (x * sn + y * c) - v * z];
+  const solid = () => view === 'model' || view === 'frame';
+  // The painted surface under the frame only changes with the design, not while rotating.
+  let surface = [];
+  function drawSolid() {
+    const p = d.plates[selected];
+    if (view === 'model') {
+      $('paper').innerHTML = Cizim.model(d, p, angle, tilt);
+      return;
     }
-    const trans = (rr, z) => rr.map((r) => r.map((pt) => xyz(pt, z)));
-    const sides = [];
-    for (const r of rings)
-      for (let j = 0; j < r.length; j++) {
-        const a = r[j],
-          b = r[(j + 1) % r.length];
-        sides.push([xyz(a, 0), xyz(b, 0), xyz(b, h), xyz(a, h)]);
-      }
-    const body =
-      K.path(trans(rings, 0), '#18443f') +
-      K.path(sides, '#307168') +
-      K.path(trans(rings, h), '#69b8aa') +
-      K.path(trans(p.code, h), '#37776f');
-    $('paper').innerHTML =
-      '<svg viewBox="0 0 208 106" style="overflow:visible" role="img" aria-label="' +
-      t('Şablonun üç boyutlu görünümü', '3D stencil preview') +
-      '">' +
-      body +
-      '</svg>';
+    if (surface[0] !== d || surface[1] !== selected)
+      surface = [d, selected, K.art(p ? d.plates.slice(0, selected + 1).flatMap((a) => a.steps) : d.layers)];
+    // Labels keep a readable size on small screens.
+    position();
+    const size = Math.max(4.1, (10 * 208) / $('scene').clientWidth);
+    $('paper').innerHTML = Cizim.frame(d, p, surface[2], angle, tilt, ruler && size);
   }
   const vp = $('viewport');
   function position() {
-    const model = view === 'model';
+    const model = solid();
     const mobile = window.innerWidth <= 650,
       extra = mobile ? 68 : vp.clientWidth < 730 ? 112 : 156;
     const w = Math.min(
@@ -514,15 +526,15 @@
     $('scene').style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + zoom + ')';
     $('pct').textContent = zoom.toLocaleString(Dil.language(), { style: 'percent' });
     for (const id of ['dimX', 'dimY']) $(id).hidden = !ruler || model || zoom > 1.15;
-    $('ruler').disabled = model;
+    $('ruler').disabled = view === 'model';
   }
-  new ResizeObserver(position).observe(vp);
+  new ResizeObserver(() => (view === 'frame' ? drawSolid() : position())).observe(vp);
   function home() {
     zoom = 1;
     dx = dy = 0;
     angle = -0.18;
     tilt = 0.84;
-    if (view === 'model') drawMesh(d.plates[selected]);
+    if (solid()) drawSolid();
     position();
   }
   function changeZoom(f) {
@@ -542,6 +554,7 @@
   $('ruler').onclick = () => {
     ruler = !ruler;
     $('ruler').classList.toggle('on', ruler);
+    if (view === 'frame') drawSolid();
     position();
   };
   vp.addEventListener(
@@ -561,10 +574,10 @@
   vp.onpointermove = (e) => {
     if (!drag || !e.isPrimary) return;
     const [x, y, m, n, a, b] = drag;
-    if (view === 'model') {
+    if (solid()) {
       angle = a + (e.clientX - x) * 0.008;
       tilt = Math.min(1.47, Math.max(0.12, b + (e.clientY - y) * 0.01));
-      drawMesh(d.plates[selected]);
+      drawSolid();
     } else {
       const bound = (v, m) => Math.max(-m, Math.min(m, v));
       dx = bound(m + e.clientX - x, vp.clientWidth * zoom * 0.43);
@@ -574,6 +587,105 @@
   };
   vp.onlostpointercapture = () => (drag = null);
   vp.ondblclick = home;
+  // Setting previews. The mouse opens them over the field, touch and keyboard use the small button.
+  let tipFor = null,
+    tipDelay = 0,
+    muted = null,
+    pressed = null;
+  const helpNames = [];
+  for (const el of all('[data-help]')) {
+    const label = el.querySelector('label');
+    if (!label) continue;
+    const row = document.createElement('div'),
+      b = document.createElement('button');
+    row.className = 'labelRow';
+    b.className = 'helpBtn';
+    b.innerHTML = icon('info');
+    b.setAttribute('aria-describedby', 'tip');
+    label.before(row);
+    row.append(label, b);
+    helpNames.push(() => b.setAttribute('aria-label', label.textContent + t(' nedir?', ', what is this?')));
+  }
+  function showTip(el) {
+    clearTimeout(tipDelay);
+    // The dimension rows are rebuilt on every change.
+    if (!el.isConnected) el = document.querySelector('[data-help="' + el.dataset.help + '"]');
+    tipFor = el;
+    $('tip').innerHTML = Cizim.tip(el.dataset.help, d);
+    $('tip').hidden = false;
+    const at = el.getBoundingClientRect(),
+      box = $('tip').getBoundingClientRect(),
+      side = document.querySelector('.settings').getBoundingClientRect().right + 12,
+      wide = document.documentElement.clientWidth,
+      beside = side + box.width + 12 <= wide,
+      clamp = (v, max) => Math.max(12, Math.min(v, max - 12));
+    const below = at.bottom + 10 + box.height <= innerHeight - 12 || at.top < box.height + 22;
+    $('tip').classList.toggle('beside', beside);
+    $('tip').style.left = (beside ? side : clamp(at.left + at.width / 2 - box.width / 2, wide - box.width)) + 'px';
+    const top = beside
+      ? clamp(at.top + at.height / 2 - box.height / 2, innerHeight - box.height)
+      : below
+        ? at.bottom + 10
+        : at.top - box.height - 10;
+    $('tip').style.top = top + 'px';
+    $('tip').style.setProperty('--arrow', at.top + at.height / 2 - top + 'px');
+  }
+  function hideTip() {
+    clearTimeout(tipDelay);
+    tipFor = null;
+    $('tip').hidden = true;
+  }
+  const helpOf = (e) => e.target.closest?.('[data-help]');
+  const settings = document.querySelector('.settings');
+  settings.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const el = helpOf(e);
+    if (el === muted && el) return;
+    muted = null;
+    if (el === tipFor && el) return;
+    clearTimeout(tipDelay);
+    if (!el) hideTip();
+    else if (tipFor) showTip(el);
+    else tipDelay = setTimeout(showTip, 300, el);
+  });
+  settings.addEventListener('pointerleave', (e) => {
+    muted = null;
+    if (e.pointerType !== 'touch') hideTip();
+  });
+  const follow = () => {
+    if (!tipFor) return;
+    const at = tipFor.getBoundingClientRect();
+    if (at.bottom < 0 || at.top > innerHeight) hideTip();
+    else showTip(tipFor);
+  };
+  settings.addEventListener('scroll', follow);
+  addEventListener('scroll', follow);
+  addEventListener('resize', follow);
+  document.addEventListener('pointerdown', (e) => {
+    const el = helpOf(e);
+    pressed = tipFor;
+    // On touch screens the preview stays open while its own field is edited.
+    if (el && el === tipFor && e.pointerType === 'touch') return;
+    muted = el;
+    hideTip();
+  });
+  settings.addEventListener('click', (e) => {
+    const el = helpOf(e);
+    if (!el || !e.target.closest('.helpBtn, .spec')) return;
+    if (pressed === el) hideTip();
+    else showTip(el);
+    pressed = null;
+  });
+  settings.addEventListener('focusin', (e) => {
+    if (e.target.matches('.helpBtn:focus-visible')) showTip(helpOf(e));
+  });
+  settings.addEventListener('focusout', (e) => {
+    const next = e.relatedTarget?.closest('[data-help]');
+    if (e.target.matches('.helpBtn') && next !== helpOf(e)) hideTip();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideTip();
+  });
   function modal(title, body, wide = false) {
     stop();
     $('modal').classList.toggle('wide', wide);
@@ -705,12 +817,12 @@
       t('Kalıp nasıl kullanılır?', 'How to use Kalıp'),
       t(
         '<p>Tasarım sekmesinden bir şablon seç. Şablonu değiştirdiğinde yazıların, ölçün ve baskı ayarların korunur. Her iki yazıyı da istediğin gibi düzenle. İsim ekini ve kesme işaretini üst satıra kendin yaz. Türkçe harfler desteklenir.</p>' +
-          '<h3>Önce boyutu kontrol et</h3><p>Genişlik yaklaşık desen boyutudur. Kesin ölçüyü Baskı sekmesinde görebilirsin. Çerçeve daha büyüktür. Baskı sekmesinde tabla ölçüsünü ve kenar payını kontrol et. Çerçevenin yüksekliğini ve duvar genişliğini de buradan ayarla. Küçük deneme setiyle marker ucunu test et.</p>' +
+          '<h3>Önce boyutu kontrol et</h3><p>Genişlik yaklaşık desen boyutudur. Kesin ölçüyü Baskı sekmesinde görebilirsin. Çerçeve daha büyüktür. Baskı sekmesinde tabla ölçüsünü ve kenar payını kontrol et. Çerçevenin yüksekliğini ve duvar genişliğini de buradan ayarla. Bir ayarın üzerine gelince veya yanındaki bilgi simgesine dokununca neresi olduğunu gösteren çizim açılır. Küçük deneme setiyle marker ucunu test et.</p>' +
           '<h3>Setini seç</h3><p><strong>Tek renk</strong> modunda her şablonla bir kalem kullan. <strong>Ekonomik</strong> modda farklı bölgeleri aynı plakada boya. Şeritler boya sırasını, oynat düğmesi birleşen deseni gösterir.</p>' +
           '<h3>Boyamaya başla</h3><p>00 çerçevesini bantla. Numaralar üstte ve kesik köşe sol üstte kalsın. Her şablonu sola ve aşağıya daya. Boya kuruyunca sıradaki plakaya geç. Harflerin eksik yerlerini ikinci geçiş tamamlar.</p>' +
           '<p>Ayarların bu tarayıcıda saklanır. Başka cihazda devam etmek için üstteki şablon adına dokunup projeni kaydet. Dosyalar cihazında üretilir.</p>',
         '<p>Choose a template in the Design tab. Your text, size and print settings are kept when you switch. Edit both lines as you like. Include any apostrophes and suffixes in the top line. All fonts support Turkish letters.</p>' +
-          '<h3>Check the size</h3><p>Width is approximate. Open Print for exact dimensions. The frame is larger than the design. Check your bed size and margin. You can also set the frame height and wall width there. Then try your marker with the test kit.</p>' +
+          '<h3>Check the size</h3><p>Width is approximate. Open Print for exact dimensions. The frame is larger than the design. Check your bed size and margin. You can also set the frame height and wall width there. Point at a setting or tap its info icon to see a drawing of what it changes. Then try your marker with the test kit.</p>' +
           '<h3>Choose a kit</h3><p>Use one marker per stencil in <strong>Single color</strong> mode. In <strong>Economy</strong> mode, paint different areas of one stencil in different colors. The strips show the order. Press play to preview each step.</p>' +
           '<h3>Start painting</h3><p>Tape down frame 00. Keep the numbers facing up and the clipped corner at the top left. Align each stencil against the left and bottom edges. Let the ink dry between steps. The second pass fills in the remaining parts of the letters.</p>' +
           '<p>Your settings are saved in this browser. To continue on another device, select the template name at the top and save your project. All files are generated locally.</p>',

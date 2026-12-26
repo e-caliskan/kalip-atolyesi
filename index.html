@@ -69,14 +69,13 @@
       </section>
       <section id="print" hidden>
         <div class="heading"><h2 data-en="Print bed">Yazıcı tablası</h2><button data-reset="print" class="square small" title="Baskı ayarlarını sıfırla" data-en-title="Reset print settings"><i data-icon="reset"></i></button></div>
-        <label for="printer" data-en="Bed profile">Tabla profili</label>
-        <div class="field select"><select id="printer"><option value="220">Creality K1C · 220 × 220</option><option value="256">256 × 256 mm</option><option value="300">300 × 300 mm</option><option value="0" data-en="Custom size">Özel ölçü</option></select><i data-icon="chev"></i></div>
-        <div class="pair"><div><label for="bedX" data-en="Width">En</label><div class="field"><input id="bedX" type="number" min="100" max="600"><span>mm</span></div></div><div><label for="bedY" data-en="Depth">Boy</label><div class="field"><input id="bedY" type="number" min="100" max="600"><span>mm</span></div></div></div>
-        <div class="pair"><div><label for="margin" data-en="Margin">Kenar payı</label><div class="field"><input id="margin" type="number" min="0" max="30"><span>mm</span></div></div><div><label for="plate" data-en="Stencil thickness">Şablon kalınlığı</label><div class="field select"><select id="plate"><option value=".4" data-en="0.4 mm">0,4 mm</option><option value=".6" data-en="0.6 mm">0,6 mm</option><option value=".8" data-en="0.8 mm">0,8 mm</option><option value="1" data-en="1.0 mm">1,0 mm</option></select><i data-icon="chev"></i></div></div></div>
-        <button class="btn outline full" id="fitBed" data-en="Fit to bed"><i data-icon="fit"></i>Tablaya sığdır</button>
+        <div data-help="printer"><label for="printer" data-en="Bed profile">Tabla profili</label><div class="field select"><select id="printer"><option value="220">Creality K1C · 220 × 220</option><option value="256">256 × 256 mm</option><option value="300">300 × 300 mm</option><option value="0" data-en="Custom size">Özel ölçü</option></select><i data-icon="chev"></i></div></div>
+        <div class="pair"><div data-help="bedX"><label for="bedX" data-en="Width">En</label><div class="field"><input id="bedX" type="number" min="100" max="600"><span>mm</span></div></div><div data-help="bedY"><label for="bedY" data-en="Depth">Boy</label><div class="field"><input id="bedY" type="number" min="100" max="600"><span>mm</span></div></div></div>
+        <div class="pair"><div data-help="margin"><label for="margin" data-en="Margin">Kenar payı</label><div class="field"><input id="margin" type="number" min="0" max="30"><span>mm</span></div></div><div data-help="plate"><label for="plate" data-en="Stencil thickness">Şablon kalınlığı</label><div class="field select"><select id="plate"><option value=".4" data-en="0.4 mm">0,4 mm</option><option value=".6" data-en="0.6 mm">0,6 mm</option><option value=".8" data-en="0.8 mm">0,8 mm</option><option value="1" data-en="1.0 mm">1,0 mm</option></select><i data-icon="chev"></i></div></div></div>
+        <button class="btn outline full" id="fitBed" data-help="fitBed" data-en="Fit to bed"><i data-icon="fit"></i>Tablaya sığdır</button>
         <hr>
         <h2 data-en="Frame">Çerçeve</h2>
-        <div class="pair"><div><label for="frameHeight" data-en="Height">Yükseklik</label><div class="field"><input id="frameHeight" type="number" min="1" max="10" step="0.2"><span>mm</span></div></div><div><label for="frameWall" data-en="Wall width">Duvar genişliği</label><div class="field"><input id="frameWall" type="number" min="1.5" max="20" step="0.25"><span>mm</span></div></div></div>
+        <div class="pair"><div data-help="frameHeight"><label for="frameHeight" data-en="Height">Yükseklik</label><div class="field"><input id="frameHeight" type="number" min="1" max="10" step="0.2"><span>mm</span></div></div><div data-help="frameWall"><label for="frameWall" data-en="Wall width">Duvar genişliği</label><div class="field"><input id="frameWall" type="number" min="1.5" max="20" step="0.25"><span>mm</span></div></div></div>
         <p class="note" data-en="The wall grows outward. Stencils you have already printed still fit if the design width stays the same.">Duvar dışa doğru genişler. Desen eni aynı kalırsa önceden bastığın şablonlar da çerçeveye oturur.</p>
         <hr>
         <h2 data-en="Part dimensions">Parça ölçüleri</h2>
@@ -92,7 +91,7 @@
     <div class="canvas dotted" id="stage">
       <div class="tools">
         <div class="toolGroup"><button id="ruler" title="Ölçüleri göster veya gizle" data-en-title="Toggle dimensions" class="on"><i data-icon="ruler"></i></button><button id="grid" title="Izgarayı göster veya gizle" data-en-title="Toggle grid" class="on"><i data-icon="grid"></i></button></div>
-        <div class="toolGroup views"><button data-view="result" class="on" data-en="Design"><i data-icon="image"></i>Desen</button><button data-view="plate" data-en="Stencil"><i data-icon="layers"></i>Şablon</button><button data-view="model" data-en="3D"><i data-icon="cube"></i>3B</button></div>
+        <div class="toolGroup views"><button data-view="result" class="on" data-en="Design"><i data-icon="image"></i>Desen</button><button data-view="plate" data-en="Stencil"><i data-icon="layers"></i>Şablon</button><button data-view="model" data-en="3D"><i data-icon="cube"></i>3B</button><button data-view="frame" data-en="Frame"><i data-icon="frame"></i>Çerçeve</button></div>
         <div class="toolGroup zoom"><button id="less" title="Uzaklaştır" data-en-title="Zoom out"><i data-icon="minus"></i></button><button id="pct" title="Yakınlaştırmayı sıfırla" data-en-title="Reset zoom">%100</button><button id="more" title="Yakınlaştır" data-en-title="Zoom in"><i data-icon="plus"></i></button><button id="fit" title="Görünümü sıfırla" data-en-title="Reset view"><i data-icon="fit"></i></button></div>
       </div>
       <div id="viewport"><div id="scene"><div id="paper"></div><div class="widthLine" id="dimX"></div><div class="heightLine" id="dimY"></div></div></div>
@@ -110,6 +109,7 @@
   </div>
 </main>
 <dialog id="modal"><div class="row dialogTitle"><h2 id="title"></h2><button class="square" id="close" title="Kapat" data-en-title="Close"><i data-icon="x"></i></button></div><div id="inside"></div></dialog>
+<div id="tip" role="tooltip" hidden></div>
 <div id="toast" role="status" hidden></div>
 <input type="file" id="openfile" accept=".json,application/json" hidden>
 <script src="lib/earcut.min.js"></script>
@@ -132,6 +132,7 @@
 <script src="sablonlar/lale.js"></script>
 <script src="dil.js"></script>
 <script src="motor.js"></script>
+<script src="cizim.js"></script>
 <script src="cikti.js"></script>
 <script src="atolye.js"></script>
 </body>

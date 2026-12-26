@@ -174,6 +174,12 @@ for (const [width, frameWall, frameHeight] of [[196, 2.75, 1.2], [160, 1.5, 1], 
     const b = inner[(i + 1) % 5];
     near(toSegment([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], outer[i], outer[(i + 1) % 5]) * d.k, frameWall, 'duvar');
   });
+  // Açıklama çizimleri ve çerçeve görünümü uç ölçülerde de bozulmaz.
+  for (const key of ['printer', 'bedX', 'bedY', 'margin', 'plate', 'fitBed', 'frameHeight', 'frameWall', 'art', 'size', 'rim'])
+    assert.doesNotMatch(Cizim.tip(key, d), /NaN|undefined|Infinity/, key);
+  for (const p of [undefined, d.plates[0]])
+    for (const [angle, tilt] of [[-0.18, 0.84], [0, 0.12], [Math.PI / 2, 1.47], [4, 0.5]])
+      assert.doesNotMatch(Cizim.frame(d, p, '', angle, tilt, 4), /NaN|undefined|Infinity/);
   const stl = Kalip.frameSTL(d);
   verifySTL(stl, d.frame);
   // Yüzeyler dışa bakıyorsa hacim artıdır. Dört orta çizgi 0,4 mm derindir.
@@ -192,9 +198,10 @@ for (const [width, frameWall, frameHeight] of [[196, 2.75, 1.2], [160, 1.5, 1], 
 const thick = { ...Kalip.defaults('kapadokya'), frameWall: 8 };
 const advice = Kalip.project(thick);
 assert(!advice.fit);
-assert.match(advice.errors[0], /desen enini en fazla 186 mm veya çerçeve duvarını en fazla 2,75 mm/);
+assert.match(advice.errors[0], /En fazla 186 mm desen eni veya 2,75 mm duvar genişliği seç/);
+assert.equal(Cikti.sizes([189.72, 90.46, 1.2]), '189,7 × 90,5 × 1,2 mm');
 const said = (s) => Kalip.project({ ...thick, ...s }).errors[0];
-assert.match(said({ width: 160, frameWall: 20, bedX: 200 }), /Baskı için çerçeve duvarını en fazla 11,85 mm yap/);
+assert.match(said({ width: 160, frameWall: 20, bedX: 200 }), /En fazla 11,85 mm duvar genişliği seç/);
 assert.match(said({ width: 340, frameWall: 20, bedX: 200 }), /Desen enini ve çerçeve duvarını küçült/);
 assert.match(said({ width: 160, bedX: 170 }), /Daha geniş bir tabla seç/);
 assert(Kalip.project({ ...thick, width: 186 }).fit && !Kalip.project({ ...thick, width: 187 }).fit);

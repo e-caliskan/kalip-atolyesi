@@ -291,6 +291,85 @@ label {
   color: #506167;
   margin: 15px 0 7px;
 }
+.labelRow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.helpBtn {
+  position: relative;
+  color: #8fa1a3;
+  padding: 0;
+  margin-bottom: 7px;
+  border-radius: 50%;
+}
+.helpBtn:before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+.helpBtn i svg {
+  width: 15px;
+  height: 15px;
+}
+[data-help]:hover .helpBtn,
+.helpBtn:focus-visible {
+  color: var(--main);
+}
+#tip {
+  position: fixed;
+  z-index: 10;
+  width: min(326px, calc(100vw - 24px));
+  padding: 12px 14px 13px;
+  background: #fff;
+  border: 1px solid #d3dfdd;
+  border-radius: 12px;
+  box-shadow: 0 12px 38px #12343129;
+  font-size: 0.86rem;
+  pointer-events: none;
+}
+#tip.beside:before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: calc(var(--arrow) - 7px);
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  border: 1px solid #d3dfdd;
+  border-width: 0 0 1px 1px;
+  transform: rotate(45deg);
+}
+#tip svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 8px;
+}
+#tip p {
+  margin-top: 2px;
+  line-height: 1.45;
+  color: var(--gray);
+}
+.mark {
+  font-size: 15px;
+  font-weight: 700;
+  fill: #b3401b;
+}
+.part {
+  font-size: 11.5px;
+  font-weight: 600;
+  fill: #4d6064;
+}
+.dim {
+  font-weight: 700;
+  fill: #b3401b;
+}
+.plaque rect {
+  fill: #fff;
+  stroke: #ecc3b0;
+  stroke-width: 0.25;
+}
 .field {
   border: 1px solid #d6dfdf;
   box-shadow: 0px 1px 2px #18373906;
@@ -490,6 +569,7 @@ hr {
 .linked,
 .pair {
   gap: 13px;
+  align-items: flex-end;
 }
 .linked > div,
 .pair > div {
@@ -759,6 +839,11 @@ input[type='range']::-moz-range-thumb {
   display: block;
   width: 100%;
   height: 100%;
+}
+#paper.framed {
+  background: transparent;
+  overflow: visible;
+  box-shadow: none;
 }
 #paper.stencil,
 #paper.model {

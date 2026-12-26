@@ -13,7 +13,7 @@ const Cikti = (() => {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
-  const sizes = (arr) => arr.map(K.number).join(' × ') + ' mm';
+  const sizes = (arr) => arr.map((n) => K.number(n)).join(' × ') + ' mm';
   const str = fflate.strToU8;
   const json = ({ theme, ...settings }) => JSON.stringify({ version: 1, theme, settings }, null, 2);
   const title = (s) => t(...K.theme(s).name);

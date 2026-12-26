@@ -211,13 +211,13 @@ const Kalip = (() => {
     if (!fit) {
       const wall = maxWall(s, k),
         ways = [];
-      if (maxW >= limits.min) ways.push(t('desen enini en fazla ', 'the design width to at most ') + maxW + ' mm');
+      if (maxW >= limits.min) ways.push(maxW + t(' mm desen eni', ' mm design width'));
       if (wall >= limits.wall)
-        ways.push(t('çerçeve duvarını en fazla ', 'the frame wall to at most ') + number(wall, 2) + ' mm');
+        ways.push(number(wall, 2) + t(' mm duvar genişliği', ' mm frame wall'));
       errors.push(
         t('Çerçeve tabla sınırını aşıyor. ', 'The frame exceeds the print bed. ') +
           (ways.length
-            ? t('Baskı için ', 'Set ') + ways.join(t(' veya ', ' or ')) + t(' yap.', '.')
+            ? t('En fazla ', 'Use at most ') + ways.join(t(' veya ', ' or ')) + t(' seç.', '.')
             : maxWidth({ ...s, frameWall: limits.wall }) >= limits.min
               ? t('Desen enini ve çerçeve duvarını küçült.', 'Reduce both the design width and the frame wall.')
               : t('Daha geniş bir tabla seç.', 'Choose a larger bed.')),
@@ -252,6 +252,7 @@ const Kalip = (() => {
       maxW,
       art: [(r - x) * k, (b - y) * k],
       rim,
+      extent: [x, y, r, b],
       frame: [...pocket.map((v) => v * k + 2 * s.frameWall), s.frameHeight],
       size: [208 * k, 106 * k],
       mass,
@@ -452,6 +453,8 @@ const Kalip = (() => {
     svg,
     art,
     platePath,
+    frame,
+    signed,
     stencil,
     frameSTL,
     plateSTL,

@@ -21,7 +21,7 @@ Dil değiştirdiğinde tasarım yazıları, seçili stil, renkler, ölçüler ve
 - Özgün çizim seçiliyken değişmemiş satırlar orijinal vektörleri kullanır. Düzenlenen satır Nunito ile üretilir. Her iki satırı eşleştirmek için sekiz yazı tipinden birini seç. Nunito ve Montserrat seçeneklerine Atölye Serif, Atölye Italic, Atölye Bold, DM Sans Bold Italic, JetBrains Mono ve Inter SemiBold eklendi. Türk alfabesi, İngilizce harfler, rakamlar ve yaygın noktalama işaretleri desteklenir. Uzun metinlerde okunurluk için uyarı verilir.
 - Renkler sekmesindeki alanlar ortak kalemlerle boyanır. Örneğin Kapadokya şablonunda üst yazı ile kaya pencereleri aynı renktir. Ekrandaki renklerle kalemlerin kapakta verdiği sonuç farklı olabilir.
 - Tasarımda nominal eni seç. Gerçek boyutu ve çerçeve dahil tabla kontrolünü Baskı bölümünden oku. Tablaya sığdır düğmesi 160–340 mm aralığı içinde, seçili kenar payıyla baskı alanına sığan en büyük tam milimetre değerini seçer.
-- Tek renk setinde her plaka tek kalemle boyanır. Ekonomik set aynı kalemleri daha az plakada toplar. Kapadokya için bu sayılar 13 ve 4 plakadır, öteki şablonların sayıları seçim ekranında yazar. Setlerden yalnız birini seç. Plakaların sırasını oynat düğmesiyle izle. Bir plakayı tek başına incelemek için Şablon veya 3B görünümünü kullan. Desen görünümü seçilen aşamaya kadarki renkleri gösterir.
+- Tek renk setinde her plaka tek kalemle boyanır. Ekonomik set aynı kalemleri daha az plakada toplar. Kapadokya için bu sayılar 13 ve 4 plakadır, öteki şablonların sayıları seçim ekranında yazar. Setlerden yalnız birini seç. Plakaların sırasını oynat düğmesiyle izle. Bir plakayı tek başına incelemek için Şablon veya 3B görünümünü, çerçeveyle birlikte görmek için Çerçeve görünümünü kullan. Desen görünümü seçilen aşamaya kadarki renkleri gösterir.
 - Baskı setini indir ile ZIP oluştur. ZIP'teki Boyama-Rehberi.html dosyasını tarayıcıda aç. İlk sayfayı gerçek ölçekte yazdırmak için belirtilen yatay kağıt boyutunu, %100 ölçeği ve 9 mm kenar payını seç. 50 mm çizgiyi ölç. PDF için yazdırma ekranında PDF olarak kaydet seçeneğini kullan.
 - Son ayarlar, depolama izni varsa aynı tarayıcıda saklanır. Üst çubukta şablonun adını taşıyan menüden JSON kaydet ve başka cihazda Proje aç ile yükle. ZIP'teki Proje.json da aynı işlevi görür.
 
@@ -30,6 +30,8 @@ Dil değiştirdiğinde tasarım yazıları, seçili stil, renkler, ölçüler ve
 Varsayılan profilde tabla 220 × 220 mm, kenar payı her yanda 3 mm. Desenin eni şablona göre 182–196 mm, şablon 208 × 106 mm ve çerçeve 214 × 112 × 1,2 mm. Şablon enini değiştirirsen çerçeveyi de yeni setle birlikte yeniden bas.
 
 Baskı sekmesindeki Çerçeve bölümünden yüksekliği 1–10 mm, duvar genişliğini 1,5–20 mm arasında ayarla. Yükseklik 0,2 mm'lik katmanlara yuvarlanır. Duvar dışa doğru genişler ve desen enini değiştirdiğinde aynı genişlikte kalır. Çerçeve tabladan taşarsa uygulama uygun desen enini ve duvar genişliğini yazar.
+
+Baskı sekmesinde bir ayarın üzerine gelince neresi olduğunu gösteren ölçülü bir çizim açılır. Dokunmatik ekranda ayarın yanındaki bilgi simgesine dokun. Sağdaki Çerçeve görünümü, çerçeveyi yazdığın değerlerle anında çizer. Boyama sırasından bir plaka seçersen çerçevenin içine yerleşmiş halini görürsün.
 
 PLA tahmini model hacmi ve 1,24 g/cm³ yoğunluk üzerinden hesaplanır.
 
@@ -48,6 +50,7 @@ PLA tahmini model hacmi ve 1,24 g/cm³ yoğunluk üzerinden hesaplanır.
 | assets/plaka.js | Bütün şablonların ortak plaka dış sınırı, çerçeve boşluğu ve deneme modelleri |
 | assets/harfler.js ve assets/stiller.js | Sekiz yazı tipinin iki geçişli vektör harf kesitleri |
 | motor.js | Metnin alana sığdırılması, ölçü denetimi, renk ve plaka grupları, çerçeve, SVG ve ikili STL üretimi |
+| cizim.js | Ayarların açıklama çizimleri, plaka ve çerçevenin üç boyutlu görünümü |
 | cikti.js | ZIP, renk rehberi, tekil çıktı ve proje kaydı |
 | atolye.js | Önizlemeler, yakınlaştırma, sürükleme, geri al ve yerel kayıt |
 | araclar | Görselden şablon üreten Node aracı, tarifler ve [şablon ekleme kılavuzu](araclar/OKU.md) |
